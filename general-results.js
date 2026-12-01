@@ -44,7 +44,7 @@
   const candidateRow = c => `<div class="candidate-row"><div class="candidate-line"><span><strong>${esc(c.name)}</strong><br><span class="candidate-meta">${esc(c.is_write_in ? 'Write-in' : partyName(c.party))}</span></span><span><strong>${pct(c.pct)}</strong><br>${votes(c.votes)} votes</span></div><div class="vote-bar" aria-hidden="true"><span class="${partyClass(c.party)}" style="width:${c.pct || 0}%"></span></div></div>`;
   let precinctRequest, precinctGeometryRequest, precinctLayer;
 
-  async function drawPrecincts(panel, precincts, precinctNames, selectPrecinct) {
+  async function drawPrecincts(panel, leaders, precinctNames, selectPrecinct) {
     if (!districts || !map) return;
     try {
       precinctGeometryRequest ??= fetch('/data/ri_turnout_2024_precinct.geojson').then(response => {
@@ -56,13 +56,14 @@
       });
       const boundaries = await precinctGeometryRequest;
       if (!panel.isConnected || !districts) return;
-      const ids = new Set(precincts.map(([id]) => id));
       precinctLayer = L.geoJSON(boundaries, {
-        filter: feature => ids.has(feature.properties.DISTRICT),
+        filter: feature => leaders.has(feature.properties.DISTRICT),
         bubblingMouseEvents: false,
         onEachFeature(feature, layer) {
           const id = feature.properties.DISTRICT;
-          layer.bindTooltip(esc(precinctNames[id]), {sticky:true});
+          const leader = leaders.get(id);
+          layer.setStyle({fillColor:leader.color});
+          layer.bindTooltip(`${esc(precinctNames[id])}<br>${esc(leader.label)}`, {sticky:true});
           layer.on('click', () => selectPrecinct(id));
         }
       }).addTo(map);
@@ -80,7 +81,7 @@
           }
         });
       });
-      panel.querySelector('.precinct-map-note').textContent = 'Select a precinct on the map or use the list.';
+      panel.querySelector('.precinct-map-note').textContent = 'Each precinct is shaded by its vote leader. Select one on the map or use the list.';
       highlightPrecinct($('resultPrecinct').value);
     } catch {
       if (panel.isConnected) panel.querySelector('.precinct-map-note').textContent = 'Map boundaries could not load. Use the list to see precinct returns.';
@@ -91,7 +92,7 @@
     precinctLayer?.eachLayer(layer => {
       const active = layer.feature.properties.DISTRICT === id;
       layer.setStyle({color:active ? '#ffdc75' : '#fff', weight:active ? 4 : 2, opacity:1,
-        fillColor:'#fff', fillOpacity:active ? .28 : .06});
+        fillOpacity:.96});
       layer.getElement()?.setAttribute('aria-pressed', String(active));
       if (active) layer.bringToFront();
     });
@@ -109,8 +110,25 @@
       const { races, precinctNames } = await precinctRequest;
       if (!panel.isConnected) return;
       const { candidates, precincts, source } = races[`${race.chamber}-${race.district}`];
+      const alternateColors = ['#19766f', '#8051a4', '#a55627', '#466237', '#973961'];
+      const used = new Set();
+      const choices = candidates.map(([label, party, writeIn]) => {
+        const preferred = colors[party?.toUpperCase()];
+        const color = writeIn ? '#596373' : [preferred, ...alternateColors].find(value => value && !used.has(value)) || '#343746';
+        used.add(color);
+        return {label, color};
+      });
+      const neutral = {label:'Tied or no votes', color:'#adb7c4'};
+      const leaders = new Map(precincts.map(([id, counts]) => {
+        const high = Math.max(...counts);
+        const index = counts.indexOf(high);
+        return [id, high > 0 && counts.lastIndexOf(high) === index ? choices[index] : neutral];
+      }));
+      const visibleColors = new Set(leaders.values());
       panel.innerHTML = `<h4>Precinct results</h4>
         <p class="precinct-map-note"></p>
+        <div class="legend" aria-label="Precinct leader colors">${[...choices, neutral].filter(choice => visibleColors.has(choice)).map(({label, color}) =>
+          `<span><i class="swatch" style="background:${color}" aria-hidden="true"></i>${esc(label)}</span>`).join('')}</div>
         <label for="resultPrecinct">Voting precinct</label>
         <select id="resultPrecinct">${precincts.map(([id]) =>
           `<option value="${esc(id)}">${esc(precinctNames[id])}</option>`).join('')}</select>
@@ -123,13 +141,13 @@
         highlightPrecinct(picker.value);
         const total = counts.reduce((sum, count) => sum + count, 0);
         const rows = candidates.map(([name, party, is_write_in], index) =>
-          ({name, party, is_write_in, votes: counts[index], pct: total ? 100 * counts[index] / total : null}));
+          ({name, party: party?.toUpperCase(), is_write_in, votes: counts[index], pct: total ? 100 * counts[index] / total : null}));
         rows.sort((a, b) => b.votes - a.votes);
         $('precinctTally').innerHTML = `${rows.map(candidateRow).join('')}<p class="source-count">${votes(total)} total votes</p>`;
       }
       picker.addEventListener('change', showPrecinct);
       showPrecinct();
-      drawPrecincts(panel, precincts, precinctNames, id => {
+      drawPrecincts(panel, leaders, precinctNames, id => {
         picker.value = id;
         showPrecinct();
         if (window.matchMedia('(max-width: 820px)').matches) panel.scrollIntoView({block:'nearest'});
