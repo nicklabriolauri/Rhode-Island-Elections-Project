@@ -3441,7 +3441,7 @@
           <section class="panel directory-hero">
             <div class="eyebrow">Campaign Finance Directory</div>
             <h2>Browse Rhode Island campaign finance profiles.</h2>
-            <p>Search state legislative candidates and municipal candidates in Cranston, Central Falls and Woonsocket, filter by office level, and explore filing-period receipts, spending and cash on hand.</p>
+            <p>Search state legislative candidates and municipal candidates in Cranston, Central Falls, Newport and Woonsocket, filter by office level, and explore filing-period receipts, spending and cash on hand.</p>
             <div class="finance-progress-note">
               <div>
                 <strong>Work in progress</strong>
@@ -3611,8 +3611,15 @@
       try {
         const response = await fetch(withAssetVersion("/data/candidate_finance_2026.json"), { cache: "no-store" });
         const data = await response.json();
-        const local = await fetch("/data/municipal_campaign_finance_2026.json?v=20261124-explorer-links", {cache:"no-store",signal:AbortSignal.timeout(12000)}).then(r => r.ok ? r.json() : null).catch(() => null);
-        if (local) {
+        const municipalSources = [
+          "/data/municipal_campaign_finance_2026.json?v=20261124-explorer-links",
+          "/data/newport_campaign_finance_2026.json"
+        ];
+        const municipalData = await Promise.all(municipalSources.map(url =>
+          fetch(url, {cache:"no-store", signal:AbortSignal.timeout(12000)})
+            .then(response => response.ok ? response.json() : null).catch(() => null)
+        ));
+        for (const local of municipalData.filter(Boolean)) {
           for (const field of ["profiles", "directory"]) {
             const slugs = new Set((data[field] || []).map(p => p.slug));
             data[field] = [...(data[field] || []), ...(local[field] || []).filter(p => !slugs.has(p.slug))];
