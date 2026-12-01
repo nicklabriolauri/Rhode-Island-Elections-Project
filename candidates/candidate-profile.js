@@ -53,15 +53,25 @@
   const platforms = {
     X: ['𝕏', '#182940'],
     Facebook: ['f', '#175ab8'],
-    Instagram: ['◎', '#a62c67']
+    Instagram: ['◎', '#a62c67'],
+    Bluesky: ['B', '#1464aa'],
+    YouTube: ['▶', '#a52222'],
+    TikTok: ['♪', '#182940']
   };
   const icon = platform => `<span class="dl-icon" aria-hidden="true" style="--platform:${platforms[platform][1]}">${platforms[platform][0]}</span>`;
   const dateFormat = new Intl.DateTimeFormat('en-US', {timeZone:'America/New_York', dateStyle:'medium', timeStyle:'short'});
-  const dates = ['2026-11-24','2026-11-25','2026-11-26','2026-11-27','2026-11-28','2026-11-29','2026-11-30','2026-12-01'];
+  const snapshotDates = ['2026-11-24','2026-11-25','2026-11-26','2026-11-27','2026-11-28','2026-11-29','2026-11-30','2026-12-01'];
+  const dayFormat = new Intl.DateTimeFormat('en-US', {timeZone:'UTC', month:'short', day:'numeric'});
+  const formatDay = day => dayFormat.format(new Date(day + 'T12:00:00Z'));
   try {
-    const response = await fetch('/data/digital_listening_2026.json');
-    if (!response.ok) return;
-    const candidate = (await response.json())[profile[1]];
+    const live = await fetch('https://raw.githubusercontent.com/nicklabriolauri/Rhode-Island-Elections-Project/main/data/digital_listening_latest.json', {
+      signal: AbortSignal.timeout(3500), cache:'no-cache'
+    }).then(response => response.ok ? response.json() : null).catch(() => null);
+    const fresh = live?.dates?.length === 8 && live?.checkedAt && live?.profiles;
+    const dates = fresh ? live.dates : snapshotDates;
+    const response = fresh ? null : await fetch('/data/digital_listening_2026.json');
+    if (response && !response.ok) return;
+    const candidate = (fresh ? live.profiles : await response.json())[profile[1]];
     if (!candidate) return;
 
     const css = document.createElement('link');
@@ -75,12 +85,12 @@
     const total = Object.values(candidate.days).flatMap(Object.values).reduce((sum,count) => sum + count, 0);
     const days = dates.map(date => Object.entries(candidate.days[date] || {}));
     const maximum = Math.max(1, ...days.map(day => day.reduce((sum,[,n]) => sum+n, 0)));
-    const chart = total ? `<figure><figcaption><strong>${total} posts captured · Nov 24–Dec 1, 2026</strong><small>Daily counts in Eastern time. The first and last days are partial.</small></figcaption><ol class="dl-days" role="list">${days.map((day,index) => {
+    const chart = total ? `<figure><figcaption><strong>${total} posts captured · ${formatDay(dates[0])}–${formatDay(dates[7])}</strong><small>Daily counts in Eastern time. ${fresh ? 'Today is partial.' : 'The first and last days are partial.'}</small></figcaption><ol class="dl-days" role="list">${days.map((day,index) => {
       const count = day.reduce((sum,[,n]) => sum+n, 0);
       const label = day.map(([platform,n]) => `${n} on ${platform}`).join(', ');
       const date = dates[index];
       return `<li><div class="dl-bar"><b aria-label="${count} posts${label ? ': '+label : ''}">${count}</b>${day.map(([platform,n]) =>
-        `<i aria-hidden="true" style="height:${n/maximum*66}px;--platform:${platforms[platform][1]}"></i>`).join('')}</div><time datetime="${date}" aria-label="${index === 7 ? 'December 1' : 'November '+date.slice(-2)}">${Number(date.slice(-2))}</time></li>`;
+        `<i aria-hidden="true" style="height:${n/maximum*66}px;--platform:${platforms[platform][1]}"></i>`).join('')}</div><time datetime="${date}" aria-label="${formatDay(date)}">${Number(date.slice(-2))}</time></li>`;
     }).join('')}</ol><p class="dl-caption">${[...new Set(days.flatMap(day=>day.map(([platform])=>platform)))].map(platform => icon(platform)+' '+platform).join(' &nbsp; ')}</p></figure>` : '';
     const posts = candidate.posts.length ? `<h3>Latest captured posts</h3><ol class="dl-posts" role="list">${candidate.posts.map(post => `
       <li><article><div class="dl-meta">${icon(post.platform)}<span>${post.platform}</span><time datetime="${escape(post.time)}">${dateFormat.format(new Date(post.time))} ET</time></div>
@@ -93,7 +103,7 @@
     section.id = 'digital-listening';
     section.className = 'card digital-listening';
     section.setAttribute('aria-labelledby','digital-listening-title');
-    section.innerHTML = `<div class="dl-heading">${portrait ? `<img src="${escape(portrait)}" alt="" width="52" height="52" loading="lazy">` : ''}<h2 id="digital-listening-title">Digital listening</h2></div>${links}${chart}${posts}<p class="dl-caption">Source: December 1, 2026 Junkipedia export. Account links appear where a public profile URL is available.</p>`;
+    section.innerHTML = `<div class="dl-heading">${portrait ? `<img src="${escape(portrait)}" alt="" width="52" height="52" loading="lazy">` : ''}<h2 id="digital-listening-title">Digital listening</h2></div>${links}${chart}${posts}<p class="dl-caption">Junkipedia · ${fresh ? 'Last checked '+dateFormat.format(new Date(live.checkedAt))+' ET' : 'December 1, 2026 export'}</p>`;
     const previous = document.getElementById(section.id);
     const sources = document.getElementById('sources');
     if (previous) previous.replaceWith(section);
