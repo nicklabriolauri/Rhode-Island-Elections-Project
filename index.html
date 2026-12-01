@@ -290,6 +290,10 @@
     .eyebrow.is-home { display:inline-flex;align-items:center;padding:7px 14px;border-radius:999px;background:rgba(255,255,255,0.06);border:1px solid rgba(191,219,254,0.18);color:rgba(226,232,240,0.88);box-shadow:0 12px 24px rgba(5,10,28,0.12); }
     .hero-copy h2 { margin:18px auto 14px auto;max-width:880px;font-family:"Sora",sans-serif;font-size:74px;line-height:0.94;letter-spacing:-0.08em; }
     .hero-copy h2 span { display:block; }
+    .hero-copy h2 #heroPlaceLine { font-size:min(1em, 8.2vw); line-height:1.14; }
+    .hero-copy h2 #heroPlaceReel { display:inline-block; height:1.14em; overflow:hidden; vertical-align:bottom; }
+    #heroPlaceReel .hero-reel-track { will-change:transform; }
+    #heroPlaceReel .hero-reel-item { white-space:nowrap; line-height:1.14; }
     .hero-line-text { display:inline-block;opacity:0;clip-path:inset(0 100% 0 0);transform:translateY(10px);animation:heroWrite 1.25s cubic-bezier(.22,1,.36,1) forwards; }
     .hero-copy h2 span:nth-child(2) .hero-line-text { animation-delay:.2s; }
     .summary { max-width:560px;margin:0 auto 24px auto;color:var(--muted);font-size:17px;line-height:1.55;opacity:0;transform:translateY(16px);animation:heroRise .9s ease forwards;animation-delay:.22s; }
@@ -555,6 +559,7 @@
 <style>.address-rating{font-size:13px;padding:9px 0;border-top:1px solid #d8dee5;border-bottom:1px solid #d8dee5}.address-rating a{color:#244f7b}.address-rating small{display:block;color:#596779;margin-top:3px}</style><script src="/election-results-2026.js?v=20261119" defer></script>
 <script src="/local-representation.js?v=newport-2026"></script>
 <link rel="stylesheet" href="/homepage-local-tools.css?v=20261127-spacing">
+<script src="/homepage-place-reel.js?v=20261201" defer></script>
 <script src="/homepage-local-tools.js?v=20261127-spacing" defer></script>
 </head>
 <body>
@@ -591,7 +596,7 @@
       <div class="hero-grid">
         <div class="hero-copy">
           <div class="eyebrow is-home">The Home of Rhode Island Politics</div>
-          <h2 id="heroTitle"><span><span class="hero-line-text">See how</span></span><span><span class="hero-line-text">Rhode Island votes.</span></span></h2>
+          <h2 id="heroTitle"><span><span class="hero-line-text">See how</span></span><span id="heroPlaceLine"><span id="heroPlaceReel">Rhode Island works.</span></span></h2>
           <div class="ocean-line" aria-hidden="true"></div>
           <p class="summary" id="homeSummary">Election results, turnout maps, and precinct data, all in one place.</p>
           <p class="summary-helper" id="homeSummaryHelper"></p>
