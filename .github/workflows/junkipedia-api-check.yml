@@ -1,0 +1,45 @@
+name: Junkipedia API check
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/junkipedia-api-check.yml']
+
+permissions: {}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check access to a known Hopkins post
+        env:
+          JUNKIPEDIA_API_KEY: ${{ secrets.JUNKIPEDIA_API_KEY }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          from urllib.error import HTTPError, URLError
+          from urllib.request import Request, urlopen
+
+          key = os.environ.get("JUNKIPEDIA_API_KEY")
+          if not key:
+              raise SystemExit("JUNKIPEDIA_API_KEY is unavailable to this workflow.")
+
+          uid = "2127821674615587251"
+          request = Request(
+              "https://www.junkipedia.org/api/v1/posts?platform=twitter&published_at_from=empty&post_uid=" + uid,
+              headers={"Authorization": "Bearer " + key, "Accept": "application/json"},
+          )
+          try:
+              with urlopen(request, timeout=25) as response:
+                  data = json.load(response)["data"]
+          except HTTPError as error:
+              raise SystemExit(f"Junkipedia returned HTTP {error.code}.")
+          except (URLError, ValueError, KeyError, TimeoutError):
+              raise SystemExit("Could not read the Junkipedia API response.")
+          if not isinstance(data, list) or not any(uid in json.dumps(post) for post in data):
+              raise SystemExit("API responded, but the expected Hopkins post was not found.")
+          print("API access verified with an existing Hopkins post. No site data was changed.")
+          PY
