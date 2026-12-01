@@ -1,6 +1,6 @@
 {
   "reviewed": "2026-11-21",
-  "coverage_note": "Profiles for the nine Cranston and seven Central Falls council candidates who led the 2026 returns for the available seats. Woonsocket covers the sitting roster and the seven leaders in the 2026 returns.",
+  "coverage_note": "Profiles for the nine Cranston and seven Central Falls council candidates who led the 2026 returns for the available seats. Woonsocket covers the sitting roster and the seven leaders in the 2026 returns. Newport includes all 13 council candidates, with address results showing the seven elected councilors by ward and citywide seat.",
   "municipalities": {
     "Cranston": {
       "precinct_wards": {
@@ -64,6 +64,19 @@
       ],
       "council_url": "/woonsocket.html",
       "term_switch_at": "2026-12-01T20:00:00-05:00"
+    },
+    "Newport": {
+      "precinct_wards": {
+        "2101": 2,
+        "2102": 1,
+        "2103": 1,
+        "2104": 2,
+        "2105": 1,
+        "2106": 2,
+        "2107": 2,
+        "2108": 3,
+        "2109": 3
+      }
     }
   },
   "profiles": [
@@ -1623,6 +1636,169 @@
       "sitting": true,
       "outcome": "Elected to the City Council in 2026",
       "elected_2026": true
+    },
+    {
+      "name": "Ellen M. Pinnock",
+      "municipality": "Newport",
+      "office": "City Council",
+      "ward": 1,
+      "party": "NON",
+      "profile": "/candidates/newport-pinnock.html",
+      "photo": "/candidates/newport-pinnock.webp",
+      "elected_2026": true,
+      "status": "Elected",
+      "outcome": "Won a seat in the reported 2026 returns",
+      "finance_url": "/finance-candidates/newport-pinnock.html"
+    },
+    {
+      "name": "John Michael",
+      "municipality": "Newport",
+      "office": "City Council",
+      "ward": 1,
+      "party": "NON",
+      "profile": "/candidates/newport-michael.html",
+      "photo": null,
+      "elected_2026": false,
+      "status": "2026 candidate",
+      "outcome": "2026 general election candidate"
+    },
+    {
+      "name": "Emily Conklin",
+      "municipality": "Newport",
+      "office": "City Council",
+      "ward": 2,
+      "party": "NON",
+      "profile": "/candidates/newport-conklin.html",
+      "photo": "/candidates/newport-conklin.webp",
+      "elected_2026": true,
+      "status": "Elected",
+      "outcome": "Won a seat in the reported 2026 returns",
+      "finance_url": "/finance-candidates/newport-conklin.html"
+    },
+    {
+      "name": "John M. Walker",
+      "municipality": "Newport",
+      "office": "City Council",
+      "ward": 2,
+      "party": "NON",
+      "profile": "/candidates/newport-walker.html",
+      "photo": null,
+      "elected_2026": false,
+      "status": "2026 candidate",
+      "outcome": "2026 general election candidate"
+    },
+    {
+      "name": "David R. Carlin, III",
+      "municipality": "Newport",
+      "office": "City Council",
+      "ward": 3,
+      "party": "NON",
+      "profile": "/candidates/newport-carlin.html",
+      "photo": "/candidates/newport-carlin.webp",
+      "elected_2026": true,
+      "status": "Elected",
+      "outcome": "Won a seat in the reported 2026 returns",
+      "finance_url": "/finance-candidates/newport-carlin.html"
+    },
+    {
+      "name": "Charles M. Holder, Jr.",
+      "municipality": "Newport",
+      "office": "City Council",
+      "ward": null,
+      "party": "NON",
+      "profile": "/candidates/newport-holder.html",
+      "photo": "/candidates/newport-holder.webp",
+      "elected_2026": true,
+      "status": "Elected",
+      "outcome": "Won a seat in the reported 2026 returns",
+      "finance_url": "/finance-candidates/newport-holder.html"
+    },
+    {
+      "name": "Stephanie Smyth",
+      "municipality": "Newport",
+      "office": "City Council",
+      "ward": null,
+      "party": "NON",
+      "profile": "/candidates/newport-smyth.html",
+      "photo": "/candidates/newport-smyth.webp",
+      "elected_2026": true,
+      "status": "Elected",
+      "outcome": "Won a seat in the reported 2026 returns",
+      "finance_url": "/finance-candidates/newport-smyth.html"
+    },
+    {
+      "name": "James Dring",
+      "municipality": "Newport",
+      "office": "City Council",
+      "ward": null,
+      "party": "NON",
+      "profile": "/candidates/newport-dring.html",
+      "photo": null,
+      "elected_2026": true,
+      "status": "Elected",
+      "outcome": "Won a seat in the reported 2026 returns",
+      "finance_url": "/finance-candidates/newport-dring.html"
+    },
+    {
+      "name": "Elizabeth E. Cullen",
+      "municipality": "Newport",
+      "office": "City Council",
+      "ward": null,
+      "party": "NON",
+      "profile": "/candidates/newport-cullen.html",
+      "photo": "/candidates/newport-cullen.webp",
+      "elected_2026": true,
+      "status": "Elected",
+      "outcome": "Won a seat in the reported 2026 returns",
+      "finance_url": "/finance-candidates/newport-cullen.html"
+    },
+    {
+      "name": "Taryn Mazza",
+      "municipality": "Newport",
+      "office": "City Council",
+      "ward": null,
+      "party": "NON",
+      "profile": "/candidates/newport-mazza.html",
+      "photo": null,
+      "elected_2026": false,
+      "status": "2026 candidate",
+      "outcome": "2026 general election candidate"
+    },
+    {
+      "name": "Christine Hope Sullivan",
+      "municipality": "Newport",
+      "office": "City Council",
+      "ward": null,
+      "party": "NON",
+      "profile": "/candidates/newport-sullivan.html",
+      "photo": null,
+      "elected_2026": false,
+      "status": "2026 candidate",
+      "outcome": "2026 general election candidate"
+    },
+    {
+      "name": "Meagan Elizabeth Landry",
+      "municipality": "Newport",
+      "office": "City Council",
+      "ward": null,
+      "party": "NON",
+      "profile": "/candidates/newport-landry.html",
+      "photo": null,
+      "elected_2026": false,
+      "status": "2026 candidate",
+      "outcome": "2026 general election candidate"
+    },
+    {
+      "name": "Jane LeBoeuf",
+      "municipality": "Newport",
+      "office": "City Council",
+      "ward": null,
+      "party": "NON",
+      "profile": "/candidates/newport-leboeuf.html",
+      "photo": null,
+      "elected_2026": false,
+      "status": "2026 candidate",
+      "outcome": "2026 general election candidate"
     }
   ]
 }
