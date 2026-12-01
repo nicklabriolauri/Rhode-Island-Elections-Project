@@ -10,3 +10,5 @@ nav .brand{display:flex;align-items:center;gap:8px;text-decoration:none;font-siz
 .precinct-results label,.precinct-results a{font-size:14px}
 .precinct-results label{display:block;font-weight:bold;margin-bottom:4px}
 .precinct-results select{width:100%;padding:8px;border:1px solid #a4afc0;border-radius:3px;background:#fff;color:var(--ink);text-overflow:ellipsis}
+
+.map-controls [hidden],#districtLegend[hidden],#resultsTable[hidden]{display:none!important}

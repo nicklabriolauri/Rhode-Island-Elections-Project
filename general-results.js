@@ -11,7 +11,13 @@
   const pct = n => n === null || n === undefined ? '—' : `${Number(n).toFixed(1)}%`;
   const chamberName = c => c === 'house' ? 'State House' : 'State Senate';
   const params = new URLSearchParams(location.search);
-  let chamber = params.get('chamber') === 'senate' ? 'senate' : 'house';
+  const statewideOffices = {
+    governor:'Governor', 'lieutenant-governor':'Lieutenant Governor',
+    'secretary-of-state':'Secretary of State', 'attorney-general':'Attorney General',
+    'general-treasurer':'General Treasurer', 'us-senate':'U.S. Senate'
+  };
+  let office = Object.hasOwn(statewideOffices, params.get('office')) ? params.get('office') : 'governor';
+  let chamber = ['senate','statewide'].includes(params.get('chamber')) ? params.get('chamber') : 'house';
   let selected = Number(params.get('district')) || null;
   let data, geometry, map, districts, request = 0;
   const raceList = () => data.races.filter(r => r.chamber === chamber);
@@ -20,6 +26,7 @@
   function writeUrl() {
     const url = new URL(location.href);
     url.searchParams.set('chamber', chamber);
+    if (chamber === 'statewide') url.searchParams.set('office', office); else url.searchParams.delete('office');
     if (selected) url.searchParams.set('district', selected); else url.searchParams.delete('district');
     history.replaceState(null, '', url.pathname + url.search + url.hash);
   }
@@ -42,10 +49,10 @@
   }
 
   const candidateRow = c => `<div class="candidate-row"><div class="candidate-line"><span><strong>${esc(c.name)}</strong><br><span class="candidate-meta">${esc(c.is_write_in ? 'Write-in' : partyName(c.party))}</span></span><span><strong>${pct(c.pct)}</strong><br>${votes(c.votes)} votes</span></div><div class="vote-bar" aria-hidden="true"><span class="${partyClass(c.party)}" style="width:${c.pct || 0}%"></span></div></div>`;
-  let precinctRequest, precinctGeometryRequest, precinctLayer;
+  let precinctRequest, statewideRequest, precinctGeometryRequest, precinctLayer;
 
-  async function drawPrecincts(panel, leaders, precinctNames, selectPrecinct) {
-    if (!districts || !map) return;
+  async function drawPrecincts(panel, leaders, precinctNames, selectPrecinct, statewide) {
+    if (!map || (!districts && !statewide)) return;
     try {
       precinctGeometryRequest ??= fetch('/data/ri_turnout_2024_precinct.geojson').then(response => {
         if (!response.ok) throw new Error('Precinct boundaries unavailable');
@@ -55,7 +62,7 @@
         throw error;
       });
       const boundaries = await precinctGeometryRequest;
-      if (!panel.isConnected || !districts) return;
+      if (!panel.isConnected || (!districts && !statewide)) return;
       precinctLayer = L.geoJSON(boundaries, {
         filter: feature => leaders.has(feature.properties.DISTRICT),
         bubblingMouseEvents: false,
@@ -83,6 +90,7 @@
       });
       panel.querySelector('.precinct-map-note').textContent = 'Each precinct is shaded by its vote leader. Select one on the map or use the list.';
       highlightPrecinct($('resultPrecinct').value);
+      if (statewide && precinctLayer.getBounds().isValid()) map.fitBounds(precinctLayer.getBounds(), {padding:[25,25],animate:false});
     } catch {
       if (panel.isConnected) panel.querySelector('.precinct-map-note').textContent = 'Map boundaries could not load. Use the list to see precinct returns.';
     }
@@ -98,18 +106,34 @@
     });
   }
 
-  async function renderPrecincts(panel, race) {
+  function tally(candidates, counts) {
+    const total = counts.reduce((sum, count) => sum + count, 0);
+    const rows = candidates.map(([name, party, is_write_in], index) =>
+      ({name, party:party?.toUpperCase(), is_write_in, votes:counts[index], pct:total ? 100 * counts[index] / total : null}));
+    rows.sort((a,b) => b.votes - a.votes);
+    return `${rows.map(candidateRow).join('')}<p class="source-count">${votes(total)} total votes</p>`;
+  }
+
+  async function renderPrecincts(panel, race, statewide = false) {
     try {
-      precinctRequest ??= fetch('/data/general_precinct_results_2026.json').then(response => {
+      if (statewide) {
+        statewideRequest ??= fetch('/data/statewide_precinct_results_2026.json').then(response => {
+          if (!response.ok) throw new Error('Statewide returns unavailable');
+          return response.json();
+        }).catch(error => {
+          statewideRequest = null;
+          throw error;
+        });
+      } else precinctRequest ??= fetch('/data/general_precinct_results_2026.json').then(response => {
         if (!response.ok) throw new Error('Precinct results unavailable');
         return response.json();
       }).catch(error => {
         precinctRequest = null;
         throw error;
       });
-      const { races, precinctNames } = await precinctRequest;
+      const { races, precinctNames } = await (statewide ? statewideRequest : precinctRequest);
       if (!panel.isConnected) return;
-      const { candidates, precincts, source } = races[`${race.chamber}-${race.district}`];
+      const { candidates, precincts, source, totals } = races[statewide ? race : `${race.chamber}-${race.district}`];
       const alternateColors = ['#19766f', '#8051a4', '#a55627', '#466237', '#973961'];
       const used = new Set();
       const choices = candidates.map(([label, party, writeIn]) => {
@@ -130,20 +154,16 @@
         <div class="legend" aria-label="Precinct leader colors">${[...choices, neutral].filter(choice => visibleColors.has(choice)).map(({label, color}) =>
           `<span><i class="swatch" style="background:${color}" aria-hidden="true"></i>${esc(label)}</span>`).join('')}</div>
         <label for="resultPrecinct">Voting precinct</label>
-        <select id="resultPrecinct">${precincts.map(([id]) =>
+        <select id="resultPrecinct">${statewide ? '<option value="">Statewide totals</option>' : ''}${precincts.map(([id]) =>
           `<option value="${esc(id)}">${esc(precinctNames[id])}</option>`).join('')}</select>
         <div id="precinctTally" aria-live="polite"></div>
-        <p class="source-count">Official precinct returns include write-ins. The district summary above uses an earlier snapshot.</p>
+        <p class="source-count">Official returns include write-ins. ${statewide ? 'Limited-ballot and federal reporting units appear in the list and count toward statewide totals.' : 'The district summary above uses an earlier snapshot.'}</p>
         <a href="${esc(source)}" target="_blank" rel="noopener">Official state contest returns ↗</a>`;
       const picker = $('resultPrecinct');
       function showPrecinct() {
-        const [, counts] = precincts.find(([id]) => id === picker.value);
+        const counts = picker.value ? precincts.find(([id]) => id === picker.value)[1] : totals;
         highlightPrecinct(picker.value);
-        const total = counts.reduce((sum, count) => sum + count, 0);
-        const rows = candidates.map(([name, party, is_write_in], index) =>
-          ({name, party: party?.toUpperCase(), is_write_in, votes: counts[index], pct: total ? 100 * counts[index] / total : null}));
-        rows.sort((a, b) => b.votes - a.votes);
-        $('precinctTally').innerHTML = `${rows.map(candidateRow).join('')}<p class="source-count">${votes(total)} total votes</p>`;
+        $('precinctTally').innerHTML = tally(candidates, counts);
       }
       picker.addEventListener('change', showPrecinct);
       showPrecinct();
@@ -151,10 +171,18 @@
         picker.value = id;
         showPrecinct();
         if (window.matchMedia('(max-width: 820px)').matches) panel.scrollIntoView({block:'nearest'});
-      });
+      }, statewide);
     } catch {
       if (panel.isConnected) panel.innerHTML = '<h4>Precinct results</h4><p>Precinct results couldn’t load. Try selecting the district again.</p>';
     }
+  }
+
+  function renderStatewide() {
+    precinctLayer?.remove();
+    precinctLayer = null;
+    $('districtDetail').innerHTML = `<p class="eyebrow">Official statewide returns</p><h3>${statewideOffices[office]}</h3><section class="precinct-results" id="precinctResults"><p>Loading official returns…</p></section>`;
+    renderPrecincts($('precinctResults'), office, true);
+    writeUrl();
   }
 
   function renderDetail() {
@@ -207,6 +235,11 @@
           L.geoJSON(context, {interactive:false, style:{color:'#c5cdd6', weight:1, fillColor:'#dfe5ea', fillOpacity:1}}).addTo(map).bringToBack();
         }).catch(error => console.warn(error.message));
       }
+      if (chamber === 'statewide') {
+        renderStatewide();
+        $('resultsMap').setAttribute('aria-busy','false');
+        return;
+      }
       if (!geometry[chamber]) {
         const response = await fetch(`/data/${chamber}_new.geojson`);
         if (!response.ok) throw new Error('District boundaries could not be loaded');
@@ -252,6 +285,15 @@
     chamber = next;
     if (!keepDistrict) selected = null;
     document.querySelectorAll('[data-chamber]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.chamber === chamber)));
+    const statewide = chamber === 'statewide';
+    for (const id of ['districtControl','districtLegend','resultsTable','browseDistrictResults']) $(id).hidden = statewide;
+    $('officeControl').hidden = !statewide;
+    $('mapHeading').textContent = statewide ? 'Statewide results by precinct' : 'Results by district';
+    $('resultsMap').setAttribute('aria-label', statewide ? 'Rhode Island statewide precinct results map' : 'Rhode Island legislative district results map');
+    if (statewide) {
+      renderMap();
+      return;
+    }
     $('district').innerHTML = '<option value="">All districts</option>' + raceList().map(r => `<option value="${r.district}">District ${r.district}</option>`).join('');
     renderDetail(); renderTable();
     $('district').value = selected ? String(selected) : '';
@@ -272,7 +314,13 @@
       renderTotals();
       document.querySelectorAll('[data-chamber]').forEach(button => button.addEventListener('click', () => setChamber(button.dataset.chamber)));
       $('district').addEventListener('change', e => chooseDistrict(e.target.value));
-      $('resetMap').addEventListener('click', () => chooseDistrict(null));
+      $('office').innerHTML = Object.entries(statewideOffices).map(([key,label]) => `<option value="${key}">${label}</option>`).join('');
+      $('office').value = office;
+      $('office').addEventListener('change', event => {
+        office = event.target.value;
+        renderStatewide();
+      });
+      $('resetMap').addEventListener('click', () => chamber === 'statewide' ? renderStatewide() : chooseDistrict(null));
       $('resultRows').addEventListener('click', e => {const button = e.target.closest('[data-district]'); if (button) {chooseDistrict(button.dataset.district); $('mapHeading').scrollIntoView({block:'start'});} });
       setChamber(chamber, true);
     } catch (error) {
