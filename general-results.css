@@ -4,3 +4,9 @@
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 
 nav .brand{display:flex;align-items:center;gap:8px;text-decoration:none;font-size:14px;font-weight:bold;line-height:1.25}nav .brand img{width:54px;height:54px}nav .brand span{min-width:110px}@media(max-width:760px){nav .brand{gap:4px;font-size:12px}nav .brand img{width:32px;height:40px}nav .brand span{min-width:91px}}
+
+.precinct-results{border-top:1px solid var(--line);margin-top:24px;padding-top:16px}
+.precinct-results h4{font-size:17px;margin:0 0 8px}
+.precinct-results label,.precinct-results a{font-size:14px}
+.precinct-results label{display:block;font-weight:bold;margin-bottom:4px}
+.precinct-results select{width:100%;padding:8px;border:1px solid #a4afc0;border-radius:3px;background:#fff;color:var(--ink);text-overflow:ellipsis}

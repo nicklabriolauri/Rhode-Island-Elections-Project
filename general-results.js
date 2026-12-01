@@ -41,17 +41,56 @@
     }).join('')).join('');
   }
 
+  const candidateRow = c => `<div class="candidate-row"><div class="candidate-line"><span><strong>${esc(c.name)}</strong><br><span class="candidate-meta">${esc(c.is_write_in ? 'Write-in' : partyName(c.party))}</span></span><span><strong>${pct(c.pct)}</strong><br>${votes(c.votes)} votes</span></div><div class="vote-bar" aria-hidden="true"><span class="${partyClass(c.party)}" style="width:${c.pct || 0}%"></span></div></div>`;
+  let precinctRequest;
+
+  async function renderPrecincts(panel, race) {
+    try {
+      precinctRequest ??= fetch('/data/general_precinct_results_2026.json').then(response => {
+        if (!response.ok) throw new Error('Precinct results unavailable');
+        return response.json();
+      }).catch(error => {
+        precinctRequest = null;
+        throw error;
+      });
+      const { races, precinctNames } = await precinctRequest;
+      if (!panel.isConnected) return;
+      const { candidates, precincts, source } = races[`${race.chamber}-${race.district}`];
+      panel.innerHTML = `<h4>Precinct results</h4>
+        <label for="resultPrecinct">Voting precinct or reporting unit</label>
+        <select id="resultPrecinct">${precincts.map(([id], i) =>
+          `<option value="${i}">${esc(precinctNames[id])}</option>`).join('')}</select>
+        <div id="precinctTally" aria-live="polite"></div>
+        <p class="source-count">Official precinct returns include write-ins. The district summary above uses an earlier snapshot.</p>
+        <a href="${esc(source)}" target="_blank" rel="noopener">Official state contest returns ↗</a>`;
+      const picker = $('resultPrecinct');
+      function showPrecinct() {
+        const [, counts] = precincts[Number(picker.value)];
+        const total = counts.reduce((sum, count) => sum + count, 0);
+        const rows = candidates.map(([name, party, is_write_in], index) =>
+          ({name, party, is_write_in, votes: counts[index], pct: total ? 100 * counts[index] / total : null}));
+        rows.sort((a, b) => b.votes - a.votes);
+        $('precinctTally').innerHTML = `${rows.map(candidateRow).join('')}<p class="source-count">${votes(total)} total votes</p>`;
+      }
+      picker.addEventListener('change', showPrecinct);
+      showPrecinct();
+    } catch {
+      if (panel.isConnected) panel.innerHTML = '<h4>Precinct results</h4><p>Precinct results couldn’t load. Try selecting the district again.</p>';
+    }
+  }
+
   function renderDetail() {
     const r = raceList().find(r => r.district === selected);
     if (!r) {
       selected = null;
-      $('districtDetail').innerHTML = '<h3>Select a district</h3><p>Choose a district on the map, in the dropdown, or in the results table to see every candidate’s votes.</p>';
+      $('districtDetail').innerHTML = '<h3>Select a district</h3><p>Choose a district on the map, in the dropdown, or in the results table to see district totals and precinct returns.</p>';
       return;
     }
     const reporting = r.reporting;
     const reportingText = reporting && Number.isFinite(reporting.reportingUnits) && Number.isFinite(reporting.totalUnits) ? `${reporting.reportingUnits} of ${reporting.totalUnits} source reporting units` : 'Reporting-unit count unavailable';
     const change = r.party_change ? `<p class="party-change">Party change in current returns: ${esc(partyName(r.previous_party))} → ${esc(partyName(r.leader_party))}</p>` : '';
-    $('districtDetail').innerHTML = `<p class="eyebrow">${chamberName(chamber)}</p><h3>District ${r.district}</h3><span class="race-status">${esc(statusLabel(r))}</span>${change}<div>${r.candidates.map(c => `<div class="candidate-row"><div class="candidate-line"><span><strong>${esc(c.name)}</strong><br><span class="candidate-meta">${esc(c.is_write_in ? 'Write-in' : partyName(c.party))}</span></span><span><strong>${pct(c.pct)}</strong><br>${votes(c.votes)} votes</span></div><div class="vote-bar" aria-hidden="true"><span class="${partyClass(c.party)}" style="width:${c.pct || 0}%"></span></div></div>`).join('')}</div><p class="source-count">${votes(r.total_votes)} total votes · ${esc(reportingText)}<br>Reporting units are not a ballot-count percentage.</p>${!r.is_unopposed && r.margin_votes !== null ? `<p>Lead: <strong>${votes(r.margin_votes)} votes</strong> · ${r.margin_pct.toFixed(1)} percentage points</p>` : ''}<div class="detail-links"><a href="/races/${chamber}-${r.district}.html">Race &amp; candidate profiles ↗</a><a href="${esc(r.source_url)}" target="_blank" rel="noopener">State results ↗</a></div>`;
+    $('districtDetail').innerHTML = `<p class="eyebrow">${chamberName(chamber)}</p><h3>District ${r.district}</h3><span class="race-status">${esc(statusLabel(r))}</span>${change}<div>${r.candidates.map(candidateRow).join('')}</div><p class="source-count">${votes(r.total_votes)} total votes · ${esc(reportingText)}<br>Reporting units are not a ballot-count percentage.</p>${!r.is_unopposed && r.margin_votes !== null ? `<p>Lead: <strong>${votes(r.margin_votes)} votes</strong> · ${r.margin_pct.toFixed(1)} percentage points</p>` : ''}<div class="detail-links"><a href="/races/${chamber}-${r.district}.html">Race &amp; candidate profiles ↗</a><a href="${esc(r.source_url)}" target="_blank" rel="noopener">State results ↗</a></div><section class="precinct-results" id="precinctResults"><h4>Precinct results</h4><p>Loading precinct returns…</p></section>`;
+    renderPrecincts($('precinctResults'), r);
   }
 
   function style(feature) {
