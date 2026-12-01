@@ -49,58 +49,29 @@ jobs:
           if not x_channel.isdecimal():
               raise SystemExit("Unexpected channel identifier on the known post.")
           print(f"X API channel identifier: {x_channel}")
+          def post_channel(post):
+              fields = post.get("attributes") or {}
+              related = ((post.get("relationships") or {}).get("channel") or {}).get("data") or {}
+              return str(related.get("id") or fields.get("channel_id") or post.get("channel_id") or "")
+
           failed = []
           for platform, channel_id in [("X", x_channel), ("Facebook", "29650527")]:
               request = Request(
-                  f"https://www.junkipedia.org/api/v1/channels/{channel_id}/get_posts",
+                  f"https://www.junkipedia.org/api/v1/posts?channel_ids%5B%5D={channel_id}&published_at_from=empty&per_page=5",
                   headers={"Authorization": "Bearer " + key, "Accept": "application/json"},
               )
               try:
                   with urlopen(request, timeout=25) as response:
-                      media_type = response.headers.get_content_type()
-                      payload = response.read(10_000_001)
-                  if len(payload) > 10_000_000:
-                      raise ValueError("response exceeds the test size limit")
-                  try:
-                      parsed = json.loads(payload)
-                  except ValueError:
-                      raise ValueError(f"response is not JSON (content type: {media_type})") from None
-                  posts = next((parsed[k] for k in ("data", "posts") if isinstance(parsed.get(k), list)), None) if isinstance(parsed, dict) else parsed
-                  if not isinstance(posts, list) or not posts or not all(isinstance(post, dict) for post in posts):
-                      shape = "object with keys " + ", ".join(k for k in ("data", "posts", "error", "errors", "message", "meta", "status") if k in parsed) if isinstance(parsed, dict) else type(parsed).__name__
-                      message = parsed.get("message") if isinstance(parsed, dict) else None
-                      if isinstance(message, str):
-                          message = " ".join(message.replace(key, "[redacted]").split())[:180]
-                          print(f"{platform} API message: {message}")
-                      raise ValueError(f"unexpected response shape: {shape}")
-                  print(f"{platform} channel returned {len(posts)} post records.")
+                      posts = json.load(response)["data"]
+                  if not isinstance(posts, list) or not posts:
+                      raise ValueError("no posts returned")
+                  if any(not isinstance(post, dict) or post_channel(post) != channel_id for post in posts):
+                      raise ValueError("response could not be verified against the requested channel")
+                  print(f"{platform}: verified {len(posts)} posts from the requested channel.")
               except HTTPError as error:
                   failed.append(f"{platform}: HTTP {error.code}")
-              except (URLError, TimeoutError):
-                  failed.append(f"{platform}: request did not complete")
-              except ValueError as error:
-                  failed.append(f"{platform}: {error}")
-          try:
-              request = Request(
-                  "https://www.junkipedia.org/api/v1/lists",
-                  headers={"Authorization": "Bearer " + key, "Accept": "application/json"},
-              )
-              with urlopen(request, timeout=25) as response:
-                  payload = json.load(response)
-              entries = payload.get("data", []) if isinstance(payload, dict) else payload
-              matching = []
-              if isinstance(entries, list):
-                  for entry in entries:
-                      if not isinstance(entry, dict):
-                          continue
-                      fields = entry.get("attributes") or entry
-                      name = str(fields.get("name") or fields.get("title") or "")
-                      list_id = str(entry.get("id") or "")
-                      if ("rhode island" in name.lower() or "riep" in name.lower()) and list_id.isdecimal():
-                          matching.append(list_id)
-              print(f"Rhode Island List IDs on returned API page: {', '.join(matching) or 'none'}")
-          except (URLError, ValueError, TimeoutError):
-              print("Could not read the Lists API.")
+              except (URLError, ValueError, KeyError, TimeoutError) as error:
+                  failed.append(f"{platform}: {error}" if isinstance(error, ValueError) else f"{platform}: response unavailable")
           if failed:
               raise SystemExit("Channel checks failed: " + "; ".join(failed))
           PY
