@@ -100,6 +100,27 @@
     else if (sources?.parentElement === stack) sources.before(section);
     else stack.append(section);
     const tabs = document.querySelector('.tabs .shell');
+    const preview = document.querySelector('.preview');
+    if (preview && /^Candidate profile under construction\b/i.test(preview.textContent.trim())) {
+      const review = preview.textContent.trim().replace(/^Candidate profile under construction\s*(?:·\s*)?/i, '');
+      if (review) preview.textContent = review;
+      else preview.remove();
+    }
+    const notesHeading = sources?.querySelector('h2');
+    const notesTab = tabs?.querySelector('a[href="#sources"]');
+    for (const label of [notesHeading, notesTab]) {
+      if (label?.textContent.trim().toLowerCase() === 'under construction') label.textContent = 'Profile notes';
+    }
+    sources?.querySelectorAll('p').forEach(note => {
+      if (note.textContent.trim().startsWith('This candidate profile is still under construction.')) note.remove();
+      if (note.textContent.includes('and digital footprint research will be added')) {
+        note.textContent = note.textContent.replace('floor votes, earlier primary results and digital footprint research', 'floor votes and earlier primary results');
+      }
+    });
+    sources?.querySelectorAll('.empty').forEach(note => {
+      if (note.querySelector('strong')?.textContent.trim() === 'Social media listening' &&
+          note.textContent.includes('No social media listening')) note.remove();
+    });
     if (tabs && !tabs.querySelector('a[href="#digital-listening"]')) {
       const link = document.createElement('a');
       link.href = '#digital-listening';
