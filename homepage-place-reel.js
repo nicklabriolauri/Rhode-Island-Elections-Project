@@ -19,7 +19,7 @@
     // Remembering the last place is optional.
   }
 
-  const phrase = name => name + ' works.';
+  const phrase = name => name + ' votes.';
   const finish = () => {
     reel.textContent = phrase(place);
     reel.removeAttribute('aria-label');
