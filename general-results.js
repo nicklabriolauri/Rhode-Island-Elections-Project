@@ -42,7 +42,60 @@
   }
 
   const candidateRow = c => `<div class="candidate-row"><div class="candidate-line"><span><strong>${esc(c.name)}</strong><br><span class="candidate-meta">${esc(c.is_write_in ? 'Write-in' : partyName(c.party))}</span></span><span><strong>${pct(c.pct)}</strong><br>${votes(c.votes)} votes</span></div><div class="vote-bar" aria-hidden="true"><span class="${partyClass(c.party)}" style="width:${c.pct || 0}%"></span></div></div>`;
-  let precinctRequest;
+  let precinctRequest, precinctGeometryRequest, precinctLayer;
+
+  async function drawPrecincts(panel, precincts, precinctNames, selectPrecinct) {
+    if (!districts || !map) return;
+    try {
+      precinctGeometryRequest ??= fetch('/data/ri_turnout_2024_precinct.geojson').then(response => {
+        if (!response.ok) throw new Error('Precinct boundaries unavailable');
+        return response.json();
+      }).catch(error => {
+        precinctGeometryRequest = null;
+        throw error;
+      });
+      const boundaries = await precinctGeometryRequest;
+      if (!panel.isConnected || !districts) return;
+      const ids = new Set(precincts.map(([id]) => id));
+      precinctLayer = L.geoJSON(boundaries, {
+        filter: feature => ids.has(feature.properties.DISTRICT),
+        bubblingMouseEvents: false,
+        onEachFeature(feature, layer) {
+          const id = feature.properties.DISTRICT;
+          layer.bindTooltip(esc(precinctNames[id]), {sticky:true});
+          layer.on('click', () => selectPrecinct(id));
+        }
+      }).addTo(map);
+      precinctLayer.eachLayer(layer => {
+        const id = layer.feature.properties.DISTRICT;
+        const el = layer.getElement();
+        if (!el) return;
+        el.setAttribute('role', 'button');
+        el.setAttribute('tabindex', '0');
+        el.setAttribute('aria-label', precinctNames[id] + '. Select for results.');
+        el.addEventListener('keydown', event => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            selectPrecinct(id);
+          }
+        });
+      });
+      panel.querySelector('.precinct-map-note').textContent = 'Select a precinct on the map or use the list.';
+      highlightPrecinct($('resultPrecinct').value);
+    } catch {
+      if (panel.isConnected) panel.querySelector('.precinct-map-note').textContent = 'Map boundaries could not load. Use the list to see precinct returns.';
+    }
+  }
+
+  function highlightPrecinct(id) {
+    precinctLayer?.eachLayer(layer => {
+      const active = layer.feature.properties.DISTRICT === id;
+      layer.setStyle({color:active ? '#ffdc75' : '#fff', weight:active ? 4 : 2, opacity:1,
+        fillColor:'#fff', fillOpacity:active ? .28 : .06});
+      layer.getElement()?.setAttribute('aria-pressed', String(active));
+      if (active) layer.bringToFront();
+    });
+  }
 
   async function renderPrecincts(panel, race) {
     try {
@@ -57,15 +110,17 @@
       if (!panel.isConnected) return;
       const { candidates, precincts, source } = races[`${race.chamber}-${race.district}`];
       panel.innerHTML = `<h4>Precinct results</h4>
-        <label for="resultPrecinct">Voting precinct or reporting unit</label>
-        <select id="resultPrecinct">${precincts.map(([id], i) =>
-          `<option value="${i}">${esc(precinctNames[id])}</option>`).join('')}</select>
+        <p class="precinct-map-note"></p>
+        <label for="resultPrecinct">Voting precinct</label>
+        <select id="resultPrecinct">${precincts.map(([id]) =>
+          `<option value="${esc(id)}">${esc(precinctNames[id])}</option>`).join('')}</select>
         <div id="precinctTally" aria-live="polite"></div>
         <p class="source-count">Official precinct returns include write-ins. The district summary above uses an earlier snapshot.</p>
         <a href="${esc(source)}" target="_blank" rel="noopener">Official state contest returns ↗</a>`;
       const picker = $('resultPrecinct');
       function showPrecinct() {
-        const [, counts] = precincts[Number(picker.value)];
+        const [, counts] = precincts.find(([id]) => id === picker.value);
+        highlightPrecinct(picker.value);
         const total = counts.reduce((sum, count) => sum + count, 0);
         const rows = candidates.map(([name, party, is_write_in], index) =>
           ({name, party, is_write_in, votes: counts[index], pct: total ? 100 * counts[index] / total : null}));
@@ -74,12 +129,19 @@
       }
       picker.addEventListener('change', showPrecinct);
       showPrecinct();
+      drawPrecincts(panel, precincts, precinctNames, id => {
+        picker.value = id;
+        showPrecinct();
+        if (window.matchMedia('(max-width: 820px)').matches) panel.scrollIntoView({block:'nearest'});
+      });
     } catch {
       if (panel.isConnected) panel.innerHTML = '<h4>Precinct results</h4><p>Precinct results couldn’t load. Try selecting the district again.</p>';
     }
   }
 
   function renderDetail() {
+    precinctLayer?.remove();
+    precinctLayer = null;
     const r = raceList().find(r => r.district === selected);
     if (!r) {
       selected = null;
@@ -122,7 +184,7 @@
       if (!map) {
         $('mapFallback').remove();
         map = L.map('resultsMap', {scrollWheelZoom:false}).setView([41.68,-71.5],9);
-        map.attributionControl.addAttribution('Boundaries: RIEP / U.S. Census via U.S. Atlas');
+        map.attributionControl.addAttribution('Boundaries: RIEP / U.S. Census via U.S. Atlas · Precincts: RIEP 2024 layer');
         fetch('/data/results_map_context.geojson').then(response => {if (!response.ok) throw new Error('Context unavailable'); return response.json();}).then(context => {
           L.geoJSON(context, {interactive:false, style:{color:'#c5cdd6', weight:1, fillColor:'#dfe5ea', fillOpacity:1}}).addTo(map).bringToBack();
         }).catch(error => console.warn(error.message));
