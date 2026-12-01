@@ -42,6 +42,7 @@ jobs:
           if not isinstance(data, list) or not any(uid in json.dumps(post) for post in data):
               raise SystemExit("API responded, but the expected Hopkins post was not found.")
           print("API access verified with an existing Hopkins post. No site data was changed.")
+          failed = []
           for platform, channel_id in [("X", "10393147"), ("Facebook", "29650527")]:
               request = Request(
                   f"https://www.junkipedia.org/api/v1/channels/{channel_id}/get_posts",
@@ -49,15 +50,25 @@ jobs:
               )
               try:
                   with urlopen(request, timeout=25) as response:
+                      media_type = response.headers.get_content_type()
                       payload = response.read(10_000_001)
                   if len(payload) > 10_000_000:
-                      raise SystemExit(f"{platform} channel response exceeded the test size limit.")
-                  posts = json.loads(payload)["data"]
+                      raise ValueError("response exceeds the test size limit")
+                  try:
+                      parsed = json.loads(payload)
+                  except ValueError:
+                      raise ValueError(f"response is not JSON (content type: {media_type})") from None
+                  posts = parsed.get("data") if isinstance(parsed, dict) else parsed
+                  if not isinstance(posts, list) or not posts or not all(isinstance(post, dict) for post in posts):
+                      shape = "object without a nonempty data array" if isinstance(parsed, dict) else type(parsed).__name__
+                      raise ValueError(f"unexpected response shape: {shape}")
+                  print(f"{platform} channel returned {len(posts)} post records.")
               except HTTPError as error:
-                  raise SystemExit(f"{platform} channel returned HTTP {error.code}.")
-              except (URLError, ValueError, KeyError, TimeoutError):
-                  raise SystemExit(f"Could not read the {platform} channel response.")
-              if not isinstance(posts, list) or not posts or not all(isinstance(post, dict) for post in posts):
-                  raise SystemExit(f"{platform} channel did not return a nonempty post array.")
-              print(f"{platform} channel returned {len(posts)} post records.")
+                  failed.append(f"{platform}: HTTP {error.code}")
+              except (URLError, TimeoutError):
+                  failed.append(f"{platform}: request did not complete")
+              except ValueError as error:
+                  failed.append(f"{platform}: {error}")
+          if failed:
+              raise SystemExit("Channel checks failed: " + "; ".join(failed))
           PY
