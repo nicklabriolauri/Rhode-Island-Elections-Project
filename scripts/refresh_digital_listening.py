@@ -60,6 +60,14 @@ def main():
         raise SystemExit("JUNKIPEDIA_API_KEY is unavailable.")
     channels = json.loads((DATA / "digital_listening_channels_2026.json").read_text())
     baseline = json.loads((DATA / "digital_listening_2026.json").read_text())
+    output = DATA / "digital_listening_latest.json"
+    previous = json.loads(output.read_text())["profiles"] if output.exists() else {}
+    known_posts = {
+        (slug, post["url"]): post
+        for snapshot in (previous, baseline)
+        for slug, profile in snapshot.items()
+        for post in profile["posts"]
+    }
     now = datetime.now(timezone.utc)
     today = now.astimezone(EASTERN).date()
     dates = [today - timedelta(days=i) for i in range(7, -1, -1)]
@@ -87,8 +95,9 @@ def main():
                 url = "https://x.com/i/web/status/" + str(fields["post_uid"])
             if not valid_url(url, platform):
                 continue
-            body = fields.get("complete_post_text") or ""
-            context = fields.get("embedded_post_text") or ""
+            known = known_posts.get((account["slug"], url), {})
+            body = fields.get("complete_post_text") or known.get("body") or ""
+            context = fields.get("embedded_post_text") or known.get("context") or ""
             posts[account["slug"]][url] = {
                 "platform": platform, "url": url, "time": timestamp.astimezone(timezone.utc).isoformat(),
                 "day": timestamp.astimezone(EASTERN).date().isoformat(),
@@ -106,7 +115,6 @@ def main():
         profile["posts"] = records[:3]
 
     snapshot = {"checkedAt": now.isoformat(), "dates": [date.isoformat() for date in dates], "profiles": profiles}
-    output = DATA / "digital_listening_latest.json"
     temporary = output.with_suffix(".tmp")
     temporary.write_text(json.dumps(snapshot, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
     temporary.replace(output)

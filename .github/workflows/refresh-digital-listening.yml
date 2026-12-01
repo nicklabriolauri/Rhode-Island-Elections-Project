@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['.github/workflows/refresh-digital-listening.yml']
+    paths: ['.github/workflows/refresh-digital-listening.yml', 'scripts/refresh_digital_listening.py', 'data/digital_listening_channels_2026.json']
 
 permissions:
   contents: write
