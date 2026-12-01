@@ -41,3 +41,73 @@
   script.src = '/election-results-2026.js?v=20261119';
   document.head.append(script);
 })();
+
+// The December 1 Junkipedia snapshot for reelected state legislators.
+(async () => {
+  const profile = location.pathname.match(/^\/candidates\/([a-z0-9-]+)\.html$/);
+  const stack = document.querySelector('main .stack');
+  if (!profile || !stack) return;
+
+  const escape = value => String(value).replace(/[&<>"']/g, character =>
+    ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'})[character]);
+  const platforms = {
+    X: ['𝕏', '#182940'],
+    Facebook: ['f', '#175ab8'],
+    Instagram: ['◎', '#a62c67']
+  };
+  const icon = platform => `<span class="dl-icon" aria-hidden="true" style="--platform:${platforms[platform][1]}">${platforms[platform][0]}</span>`;
+  const dateFormat = new Intl.DateTimeFormat('en-US', {timeZone:'America/New_York', dateStyle:'medium', timeStyle:'short'});
+  const dates = ['2026-11-24','2026-11-25','2026-11-26','2026-11-27','2026-11-28','2026-11-29','2026-11-30','2026-12-01'];
+  try {
+    const response = await fetch('/data/digital_listening_2026.json');
+    if (!response.ok) return;
+    const candidate = (await response.json())[profile[1]];
+    if (!candidate) return;
+
+    const css = document.createElement('link');
+    css.rel = 'stylesheet';
+    css.href = '/candidates/digital-listening.css';
+    document.head.append(css);
+
+    const accounts = Object.entries(candidate.accounts);
+    const links = accounts.length ? `<ul class="dl-accounts" aria-label="Social media accounts">${accounts.map(([platform,url]) =>
+      `<li><a href="${escape(url)}" target="_blank" rel="noopener noreferrer">${icon(platform)}${platform}</a></li>`).join('')}</ul>` : '';
+    const total = Object.values(candidate.days).flatMap(Object.values).reduce((sum,count) => sum + count, 0);
+    const days = dates.map(date => Object.entries(candidate.days[date] || {}));
+    const maximum = Math.max(1, ...days.map(day => day.reduce((sum,[,n]) => sum+n, 0)));
+    const chart = total ? `<figure><figcaption><strong>${total} posts captured · Nov 24–Dec 1, 2026</strong><small>Daily counts in Eastern time. The first and last days are partial.</small></figcaption><ol class="dl-days" role="list">${days.map((day,index) => {
+      const count = day.reduce((sum,[,n]) => sum+n, 0);
+      const label = day.map(([platform,n]) => `${n} on ${platform}`).join(', ');
+      const date = dates[index];
+      return `<li><div class="dl-bar"><b aria-label="${count} posts${label ? ': '+label : ''}">${count}</b>${day.map(([platform,n]) =>
+        `<i aria-hidden="true" style="height:${n/maximum*66}px;--platform:${platforms[platform][1]}"></i>`).join('')}</div><time datetime="${date}" aria-label="${index === 7 ? 'December 1' : 'November '+date.slice(-2)}">${Number(date.slice(-2))}</time></li>`;
+    }).join('')}</ol><p class="dl-caption">${[...new Set(days.flatMap(day=>day.map(([platform])=>platform)))].map(platform => icon(platform)+' '+platform).join(' &nbsp; ')}</p></figure>` : '';
+    const posts = candidate.posts.length ? `<h3>Latest captured posts</h3><ol class="dl-posts" role="list">${candidate.posts.map(post => `
+      <li><article><div class="dl-meta">${icon(post.platform)}<span>${post.platform}</span><time datetime="${escape(post.time)}">${dateFormat.format(new Date(post.time))} ET</time></div>
+      ${post.context ? `<div class="dl-context"><strong>Conversation context</strong><blockquote>${escape(post.context)}</blockquote></div><p class="dl-caption">Post by ${escape(candidate.name)}</p>` : ''}
+      ${post.body ? `<blockquote>${escape(post.body)}</blockquote>` : '<p>Open the original to view this post.</p>'}
+      <a href="${escape(post.url)}" target="_blank" rel="noopener noreferrer">Open on ${post.platform} ↗</a></article></li>`).join('')}</ol>` :
+      '<p>No posts from matched accounts in this Junkipedia snapshot.</p>';
+    const portrait = document.querySelector('img.portrait')?.getAttribute('src');
+    const section = document.createElement('section');
+    section.id = 'digital-listening';
+    section.className = 'card digital-listening';
+    section.setAttribute('aria-labelledby','digital-listening-title');
+    section.innerHTML = `<div class="dl-heading">${portrait ? `<img src="${escape(portrait)}" alt="" width="52" height="52" loading="lazy">` : ''}<h2 id="digital-listening-title">Digital listening</h2></div>${links}${chart}${posts}<p class="dl-caption">Source: December 1, 2026 Junkipedia export. Account links appear where a public profile URL is available.</p>`;
+    const previous = document.getElementById(section.id);
+    const sources = document.getElementById('sources');
+    if (previous) previous.replaceWith(section);
+    else if (sources?.parentElement === stack) sources.before(section);
+    else stack.append(section);
+    const tabs = document.querySelector('.tabs .shell');
+    if (tabs && !tabs.querySelector('a[href="#digital-listening"]')) {
+      const link = document.createElement('a');
+      link.href = '#digital-listening';
+      link.textContent = 'Digital listening';
+      tabs.append(link);
+    }
+    if (location.hash === '#digital-listening' && !previous) section.scrollIntoView();
+  } catch (error) {
+    console.warn('Digital listening could not load.', error);
+  }
+})();
