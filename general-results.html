@@ -12,9 +12,9 @@
   <meta property="og:type" content="website">
   <link rel="icon" href="/favicon.ico">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-  <link rel="stylesheet" href="/general-results.css?v=20261201-statewide">
+  <link rel="stylesheet" href="/general-results.css?v=20261201-legislative-precincts">
   <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script defer src="/general-results.js?v=20261201-statewide"></script>
+  <script defer src="/general-results.js?v=20261201-legislative-precincts"></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to results</a>
@@ -22,13 +22,14 @@
   <main id="main">
     <div class="heading"><p class="eyebrow">November 3, 2026 · General election</p><h1>Rhode Island election results</h1><p>Statewide offices · State House · State Senate</p></div>
     <div class="source-note"><strong id="resultStatus">Loading results</strong><span id="sourceTime"></span><a href="https://electionresults.ri.gov/results/public/RhodeIsland/elections/2026StatewideGeneralElection" target="_blank" rel="noopener">View state source ↗</a></div>
-    <p class="method-note">Choose Statewide offices for a statewide precinct map, or select a House or Senate district. Click a precinct for official returns. District totals are a dated snapshot of reported votes. District colors show the leading candidate’s party. Within a selected district, precinct colors show which candidate received the most votes. Contested-race winners are attributed to Decision Desk HQ calls; these are not certification. Percentages include write-ins.</p>
+    <p class="method-note">Choose Statewide offices for a statewide precinct map, or choose Districts or Precincts under State House or State Senate. Click a precinct for official returns. District totals are a dated snapshot of reported votes. District colors show the leading candidate’s party. Within a selected district, precinct colors show which candidate received the most votes. Contested-race winners are attributed to Decision Desk HQ calls; these are not certification. Percentages include write-ins.</p>
     <div id="error" role="alert" hidden></div>
     <section aria-labelledby="balanceHeading"><h2 id="balanceHeading">Current seat leads</h2><div id="seatTotals" class="seat-totals" aria-live="polite"></div></section>
     <section aria-labelledby="mapHeading">
       <div class="map-heading"><h2 id="mapHeading">Results by district</h2><div class="chamber-tabs" role="group" aria-label="Choose map view"><button type="button" data-chamber="house" aria-pressed="true">State House</button><button type="button" data-chamber="senate" aria-pressed="false">State Senate</button><button type="button" data-chamber="statewide" aria-pressed="false">Statewide offices</button></div></div>
-      <div class="map-controls"><label id="officeControl" for="office" hidden>Office <select id="office"></select></label><label id="districtControl" for="district">District <select id="district"><option value="">All districts</option></select></label><button type="button" id="resetMap">View entire state</button><a id="browseDistrictResults" href="#resultsTable">Browse all results ↓</a></div>
+      <div class="map-controls"><label id="mapViewControl" for="mapView">Map view <select id="mapView"><option value="districts">Districts</option><option value="precincts">Precincts</option></select></label><label id="officeControl" for="office" hidden>Office <select id="office"></select></label><label id="districtControl" for="district">District <select id="district"><option value="">All districts</option></select></label><button type="button" id="resetMap">View entire state</button><a id="browseDistrictResults" href="#resultsTable">Browse all results ↓</a></div>
       <div class="map-layout"><div id="resultsMap" role="region" aria-label="Rhode Island legislative district results map"><p id="mapFallback">Loading district map…</p></div><section class="district-detail" id="districtDetail" aria-live="polite"><h3>Select a district</h3><p>Choose a district on the map, in the dropdown, or in the results table to see every candidate’s votes.</p></section></div>
+      <div id="precinctPartyLegend" hidden><p class="method-note">Precinct leader colors · Democratic blue · Republican red · Independent gold · Other teal · Tied or no votes gray</p></div>
       <div id="districtLegend" class="legend" aria-label="District color legend"><span><i class="swatch dem" aria-hidden="true"></i>Democratic lead</span><span><i class="swatch rep" aria-hidden="true"></i>Republican lead</span><span><i class="swatch ind" aria-hidden="true"></i>Independent lead</span><span><i class="swatch other" aria-hidden="true"></i>Tied / no votes</span></div>
     </section>
     <section id="resultsTable" aria-labelledby="tableHeading"><h2 id="tableHeading">State House results</h2><p class="method-note">Select a district number for its map and full race details. “Unopposed” means one named ballot candidate; write-ins remain listed.</p><div class="table-wrap"><table><thead><tr><th scope="col">District</th><th scope="col">Candidate</th><th scope="col" class="number">Votes</th><th scope="col" class="number">Share</th><th scope="col">Status</th></tr></thead><tbody id="resultRows"></tbody></table></div></section>

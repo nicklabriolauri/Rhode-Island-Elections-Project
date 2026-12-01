@@ -18,6 +18,7 @@
   };
   let office = Object.hasOwn(statewideOffices, params.get('office')) ? params.get('office') : 'governor';
   let chamber = ['senate','statewide'].includes(params.get('chamber')) ? params.get('chamber') : 'house';
+  let precinctView = params.get('view') === 'precincts';
   let selected = Number(params.get('district')) || null;
   let data, geometry, map, districts, request = 0;
   const raceList = () => data.races.filter(r => r.chamber === chamber);
@@ -27,6 +28,7 @@
     const url = new URL(location.href);
     url.searchParams.set('chamber', chamber);
     if (chamber === 'statewide') url.searchParams.set('office', office); else url.searchParams.delete('office');
+    if (precinctView && chamber !== 'statewide') url.searchParams.set('view', 'precincts'); else url.searchParams.delete('view');
     if (selected) url.searchParams.set('district', selected); else url.searchParams.delete('district');
     history.replaceState(null, '', url.pathname + url.search + url.hash);
   }
@@ -124,14 +126,8 @@
           statewideRequest = null;
           throw error;
         });
-      } else precinctRequest ??= fetch('/data/general_precinct_results_2026.json').then(response => {
-        if (!response.ok) throw new Error('Precinct results unavailable');
-        return response.json();
-      }).catch(error => {
-        precinctRequest = null;
-        throw error;
-      });
-      const { races, precinctNames } = await (statewide ? statewideRequest : precinctRequest);
+      }
+      const { races, precinctNames } = await (statewide ? statewideRequest : legislativePrecincts());
       if (!panel.isConnected) return;
       const { candidates, precincts, source, totals } = races[statewide ? race : `${race.chamber}-${race.district}`];
       const alternateColors = ['#19766f', '#8051a4', '#a55627', '#466237', '#973961'];
@@ -174,6 +170,58 @@
       }, statewide);
     } catch {
       if (panel.isConnected) panel.innerHTML = '<h4>Precinct results</h4><p>Precinct results couldn’t load. Try selecting the district again.</p>';
+    }
+  }
+
+  function legislativePrecincts() {
+    return precinctRequest ??= fetch('/data/general_precinct_results_2026.json').then(response => {
+        if (!response.ok) throw new Error('Precinct results unavailable');
+        return response.json();
+      }).catch(error => {
+        precinctRequest = null;
+        throw error;
+      });
+  }
+
+  async function renderLegislativePrecincts() {
+    const mapChamber = chamber;
+    $('districtDetail').innerHTML = '<h3>Select a precinct</h3><div id="legislativePrecinctPanel"><p>Loading official precinct returns…</p></div>';
+    const panel = $('legislativePrecinctPanel');
+    try {
+      const {races, precinctNames} = await legislativePrecincts();
+      if (!panel.isConnected) return;
+      const results = new Map();
+      const leaders = new Map();
+      for (const {district} of raceList()) {
+        const race = races[`${mapChamber}-${district}`];
+        for (const [id, counts] of race.precincts) {
+          const high = Math.max(...counts);
+          const index = counts.indexOf(high);
+          const winner = high > 0 && counts.lastIndexOf(high) === index ? race.candidates[index] : null;
+          const party = winner?.[1]?.toUpperCase();
+          results.set(id, {race, district, counts});
+          leaders.set(id, {label:winner?.[0] || 'Tied or no votes', color:winner ? colors[party] || '#19766f' : '#adb7c4'});
+        }
+      }
+      panel.innerHTML = `<p class="precinct-map-note">Select a precinct to see results for its legislative district.</p>
+        <label for="resultPrecinct">Voting precinct</label>
+        <select id="resultPrecinct"><option value="">Choose a precinct</option>${[...results.keys()].sort().map(id =>
+          `<option value="${esc(id)}">${esc(precinctNames[id])}</option>`).join('')}</select>
+        <div id="precinctTally" aria-live="polite"></div>`;
+      const picker = $('resultPrecinct');
+      function show(id) {
+        picker.value = id;
+        highlightPrecinct(id);
+        const result = results.get(id);
+        $('precinctTally').innerHTML = result ? `<h4>${chamberName(mapChamber)} District ${result.district}</h4>${tally(result.race.candidates, result.counts)}<a href="${esc(result.race.source)}" target="_blank" rel="noopener">Official state contest returns ↗</a>` : '';
+      }
+      picker.addEventListener('change', () => show(picker.value));
+      drawPrecincts(panel, leaders, precinctNames, id => {
+        show(id);
+        if (window.matchMedia('(max-width: 820px)').matches) panel.scrollIntoView({block:'nearest'});
+      }, true);
+    } catch {
+      if (panel.isConnected) panel.textContent = 'Precinct returns could not load. Try switching map views.';
     }
   }
 
@@ -225,6 +273,8 @@
     const current = ++request;
     $('resultsMap').setAttribute('aria-busy','true');
     if (districts) {districts.remove(); districts = null;}
+    precinctLayer?.remove();
+    precinctLayer = null;
     try {
       if (!window.L) throw new Error('Map library unavailable');
       if (!map) {
@@ -237,6 +287,11 @@
       }
       if (chamber === 'statewide') {
         renderStatewide();
+        $('resultsMap').setAttribute('aria-busy','false');
+        return;
+      }
+      if (precinctView) {
+        renderLegislativePrecincts();
         $('resultsMap').setAttribute('aria-busy','false');
         return;
       }
@@ -288,8 +343,14 @@
     const statewide = chamber === 'statewide';
     for (const id of ['districtControl','districtLegend','resultsTable','browseDistrictResults']) $(id).hidden = statewide;
     $('officeControl').hidden = !statewide;
-    $('mapHeading').textContent = statewide ? 'Statewide results by precinct' : 'Results by district';
-    $('resultsMap').setAttribute('aria-label', statewide ? 'Rhode Island statewide precinct results map' : 'Rhode Island legislative district results map');
+    $('mapViewControl').hidden = statewide;
+    $('mapView').value = precinctView ? 'precincts' : 'districts';
+    $('districtControl').hidden = statewide || precinctView;
+    $('districtLegend').hidden = statewide || precinctView;
+    $('precinctPartyLegend').hidden = statewide || !precinctView;
+    if (!statewide && precinctView) selected = null;
+    $('mapHeading').textContent = statewide ? 'Statewide results by precinct' : precinctView ? chamberName(chamber) + ' results by precinct' : 'Results by district';
+    $('resultsMap').setAttribute('aria-label', (statewide || precinctView) ? 'Rhode Island statewide precinct results map' : 'Rhode Island legislative district results map');
     if (statewide) {
       renderMap();
       return;
@@ -320,8 +381,12 @@
         office = event.target.value;
         renderStatewide();
       });
-      $('resetMap').addEventListener('click', () => chamber === 'statewide' ? renderStatewide() : chooseDistrict(null));
-      $('resultRows').addEventListener('click', e => {const button = e.target.closest('[data-district]'); if (button) {chooseDistrict(button.dataset.district); $('mapHeading').scrollIntoView({block:'start'});} });
+      $('resetMap').addEventListener('click', () => chamber === 'statewide' ? renderStatewide() : precinctView ? renderMap() : chooseDistrict(null));
+      $('mapView').addEventListener('change', event => {
+        precinctView = event.target.value === 'precincts';
+        setChamber(chamber);
+      });
+      $('resultRows').addEventListener('click', e => {const button = e.target.closest('[data-district]'); if (button) {if (precinctView) {precinctView = false; setChamber(chamber);} chooseDistrict(button.dataset.district); $('mapHeading').scrollIntoView({block:'start'});} });
       setChamber(chamber, true);
     } catch (error) {
       $('resultStatus').textContent = 'Results unavailable';
