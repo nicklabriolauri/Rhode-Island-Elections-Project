@@ -42,8 +42,15 @@ jobs:
           if not isinstance(data, list) or not any(uid in json.dumps(post) for post in data):
               raise SystemExit("API responded, but the expected Hopkins post was not found.")
           print("API access verified with an existing Hopkins post. No site data was changed.")
+          known = next(post for post in data if uid in json.dumps(post))
+          attributes = known.get("attributes") or {}
+          relationship = ((known.get("relationships") or {}).get("channel") or {}).get("data") or {}
+          x_channel = str(relationship.get("id") or attributes.get("channel_id") or known.get("channel_id") or "10393147")
+          if not x_channel.isdecimal():
+              raise SystemExit("Unexpected channel identifier on the known post.")
+          print(f"X API channel identifier: {x_channel}")
           failed = []
-          for platform, channel_id in [("X", "10393147"), ("Facebook", "29650527")]:
+          for platform, channel_id in [("X", x_channel), ("Facebook", "29650527")]:
               request = Request(
                   f"https://www.junkipedia.org/api/v1/channels/{channel_id}/get_posts",
                   headers={"Authorization": "Bearer " + key, "Accept": "application/json"},
@@ -58,9 +65,9 @@ jobs:
                       parsed = json.loads(payload)
                   except ValueError:
                       raise ValueError(f"response is not JSON (content type: {media_type})") from None
-                  posts = parsed.get("data") if isinstance(parsed, dict) else parsed
+                  posts = next((parsed[k] for k in ("data", "posts") if isinstance(parsed.get(k), list)), None) if isinstance(parsed, dict) else parsed
                   if not isinstance(posts, list) or not posts or not all(isinstance(post, dict) for post in posts):
-                      shape = "object without a nonempty data array" if isinstance(parsed, dict) else type(parsed).__name__
+                      shape = "object with keys " + ", ".join(k for k in ("data", "posts", "error", "errors", "message", "meta", "status") if k in parsed) if isinstance(parsed, dict) else type(parsed).__name__
                       raise ValueError(f"unexpected response shape: {shape}")
                   print(f"{platform} channel returned {len(posts)} post records.")
               except HTTPError as error:
