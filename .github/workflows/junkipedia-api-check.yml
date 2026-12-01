@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
-      - name: Check access to a known Hopkins post
+      - name: Check a known post and both Hopkins channels
         env:
           JUNKIPEDIA_API_KEY: ${{ secrets.JUNKIPEDIA_API_KEY }}
         run: |
@@ -42,4 +42,22 @@ jobs:
           if not isinstance(data, list) or not any(uid in json.dumps(post) for post in data):
               raise SystemExit("API responded, but the expected Hopkins post was not found.")
           print("API access verified with an existing Hopkins post. No site data was changed.")
+          for platform, channel_id in [("X", "10393147"), ("Facebook", "29650527")]:
+              request = Request(
+                  f"https://www.junkipedia.org/api/v1/channels/{channel_id}/get_posts",
+                  headers={"Authorization": "Bearer " + key, "Accept": "application/json"},
+              )
+              try:
+                  with urlopen(request, timeout=25) as response:
+                      payload = response.read(10_000_001)
+                  if len(payload) > 10_000_000:
+                      raise SystemExit(f"{platform} channel response exceeded the test size limit.")
+                  posts = json.loads(payload)["data"]
+              except HTTPError as error:
+                  raise SystemExit(f"{platform} channel returned HTTP {error.code}.")
+              except (URLError, ValueError, KeyError, TimeoutError):
+                  raise SystemExit(f"Could not read the {platform} channel response.")
+              if not isinstance(posts, list) or not posts or not all(isinstance(post, dict) for post in posts):
+                  raise SystemExit(f"{platform} channel did not return a nonempty post array.")
+              print(f"{platform} channel returned {len(posts)} post records.")
           PY
