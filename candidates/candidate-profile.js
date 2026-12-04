@@ -74,6 +74,14 @@
     const candidate = (fresh ? live.profiles : await response.json())[profile[1]];
     if (!candidate) return;
 
+    const footer = document.querySelector('footer.footer .shell') || document.querySelector('footer.footer');
+    if (footer && !footer.querySelector('.riep-social-media-credit')) {
+      const credit = document.createElement('p');
+      credit.className = 'riep-social-media-credit';
+      credit.textContent = 'Social Media data via Civic Lens';
+      footer.append(credit);
+    }
+
     const css = document.createElement('link');
     css.rel = 'stylesheet';
     css.href = '/candidates/digital-listening.css';
@@ -97,13 +105,13 @@
       ${post.context ? `<div class="dl-context"><strong>Conversation context</strong><blockquote>${escape(post.context)}</blockquote></div><p class="dl-caption">Post by ${escape(candidate.name)}</p>` : ''}
       ${post.body ? `<blockquote>${escape(post.body)}</blockquote>` : '<p>Open the original to view this post.</p>'}
       <a href="${escape(post.url)}" target="_blank" rel="noopener noreferrer">Open on ${post.platform} ↗</a></article></li>`).join('')}</ol>` :
-      '<p>No posts from matched accounts in this Junkipedia snapshot.</p>';
+      '<p>No posts from matched accounts in this snapshot.</p>';
     const portrait = document.querySelector('img.portrait')?.getAttribute('src');
     const section = document.createElement('section');
     section.id = 'digital-listening';
     section.className = 'card digital-listening';
     section.setAttribute('aria-labelledby','digital-listening-title');
-    section.innerHTML = `<div class="dl-heading">${portrait ? `<img src="${escape(portrait)}" alt="" width="52" height="52" loading="lazy">` : ''}<h2 id="digital-listening-title">Digital listening</h2></div>${links}${chart}${posts}<p class="dl-caption">Junkipedia · ${fresh ? 'Last checked '+dateFormat.format(new Date(live.checkedAt))+' ET' : 'December 1, 2026 export'}</p>`;
+    section.innerHTML = `<div class="dl-heading">${portrait ? `<img src="${escape(portrait)}" alt="" width="52" height="52" loading="lazy">` : ''}<h2 id="digital-listening-title">Social Media Activity</h2></div>${links}${chart}${posts}<p class="dl-caption">${fresh ? 'Last checked '+dateFormat.format(new Date(live.checkedAt))+' ET' : 'December 1, 2026 export'}</p>`;
     const previous = document.getElementById(section.id);
     const sources = document.getElementById('sources');
     if (previous) previous.replaceWith(section);
@@ -123,11 +131,11 @@
     if (tabs && !tabs.querySelector('a[href="#digital-listening"]')) {
       const link = document.createElement('a');
       link.href = '#digital-listening';
-      link.textContent = 'Digital listening';
+      link.textContent = 'Social Media Activity';
       tabs.append(link);
     }
     if (location.hash === '#digital-listening' && !previous) section.scrollIntoView();
   } catch (error) {
-    console.warn('Digital listening could not load.', error);
+    console.warn('Social Media Activity could not load.', error);
   }
 })();
