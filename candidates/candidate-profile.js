@@ -111,7 +111,7 @@
     section.id = 'digital-listening';
     section.className = 'card digital-listening';
     section.setAttribute('aria-labelledby','digital-listening-title');
-    section.innerHTML = `<div class="dl-heading">${portrait ? `<img src="${escape(portrait)}" alt="" width="52" height="52" loading="lazy">` : ''}<h2 id="digital-listening-title">Social Media Activity</h2></div>${links}${chart}${posts}<p class="dl-caption">${fresh ? 'Last checked '+dateFormat.format(new Date(live.checkedAt))+' ET' : 'December 1, 2026 export'}</p>`;
+    section.innerHTML = `<div class="dl-heading">${portrait ? `<img src="${escape(portrait)}" alt="" width="52" height="52" loading="lazy">` : ''}<h2 id="digital-listening-title">Social Media Activity</h2></div>${links}${chart}${posts}<p class="dl-caption">Social Media data via Civic Lens · ${fresh ? 'Last checked '+dateFormat.format(new Date(live.checkedAt))+' ET' : 'December 1, 2026 export'}</p>`;
     const previous = document.getElementById(section.id);
     const sources = document.getElementById('sources');
     if (previous) previous.replaceWith(section);
