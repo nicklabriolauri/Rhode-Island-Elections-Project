@@ -488,13 +488,18 @@
     .news-slider { width:100%;accent-color:#93c5fd;cursor:pointer; }
     .news-slider-meta { display:flex;justify-content:space-between;align-items:center;gap:10px;color:rgba(226,232,240,0.72);font-size:11px;letter-spacing:0.08em;text-transform:uppercase;font-weight:800; }
     .news-card { display:grid;gap:9px;padding:17px 17px 15px;border-radius:22px;background:linear-gradient(180deg,rgba(147,197,253,0.12) 0%,rgba(191,219,254,0.08) 100%);border:1px solid rgba(191,219,254,0.22);text-decoration:none;color:inherit;transition:transform .16s ease,box-shadow .16s ease,background .16s ease;min-height:176px;backdrop-filter:blur(8px); }
+    .news-filters { display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 14px; }
+    .news-filters[hidden], .news-grid[hidden], .news-carousel-controls[hidden] { display:none; }
+    .news-filters button[aria-pressed="true"] { background:#d8ebff;color:#142743;border-color:#d8ebff; }
+    .news-filter-count { color:#e2e8f0;font-size:13px; }
+    .news-ratings-info { margin:0 0 14px;color:#e2e8f0;font-size:13px; }
+    .news-rating,.news-ratings-info a { color:#d8ebff;text-decoration:underline; }
+    .news-card:focus-within { outline:2px solid #bfdbfe;outline-offset:2px; }
     .news-card:hover { transform:translateY(-2px);background:linear-gradient(180deg,rgba(147,197,253,0.16) 0%,rgba(191,219,254,0.10) 100%);box-shadow:0 18px 36px rgba(5,10,28,0.14); }
     .news-card-source { display:inline-flex;align-items:center;gap:8px;font-size:11px;font-weight:800;letter-spacing:0.14em;text-transform:uppercase;color:rgba(226,232,240,0.72); }
     .news-card-source::before { content:"";width:8px;height:8px;border-radius:999px;background:linear-gradient(135deg,#ef4444 0%,#3b82f6 100%);flex:0 0 auto; }
     .news-card-title { font-family:"Sora",sans-serif;font-size:20px;line-height:1.13;letter-spacing:-0.04em;color:white; }
-    .news-card-summary { color:rgba(241,245,249,0.78);font-size:13px;line-height:1.5; }
     .news-card-footer { margin-top:auto;display:flex;justify-content:space-between;align-items:center;gap:12px;color:rgba(226,232,240,0.7);font-size:11px;line-height:1.4; }
-    .news-card-link { color:rgba(248,250,252,0.94);font-weight:700; }
     .news-empty { position:relative;z-index:1;margin-top:18px;padding:18px 20px;border-radius:20px;background:rgba(255,255,255,0.08);border:1px solid rgba(191,219,254,0.16);color:rgba(241,245,249,0.78);font-size:15px;line-height:1.55; }
 
     .info-section { position:relative;overflow:hidden;border-radius:28px;border:1px solid rgba(255,255,255,0.1);background:linear-gradient(180deg,rgba(255,255,255,0.06) 0%,rgba(255,255,255,0.04) 100%);box-shadow:0 20px 44px rgba(5,10,28,0.22);padding:26px 28px; }
@@ -657,7 +662,7 @@
     <section class="local-coverage" id="local-coverage" aria-labelledby="localCoverageTitle"><div class="local-kicker">Local government · Expanded coverage</div><h2 id="localCoverageTitle">Your city. Your ward. Your representatives.</h2><p>Explore local boundaries and the people representing your neighborhood, alongside RIEP’s statewide coverage.</p><div class="local-map-grid"><a class="local-map-link" href="/cranston-map.html?colors=returns"><strong>Cranston →</strong><span>Six wards, precinct boundaries and 2026 results. Profiles for all nine incoming council members, with available finance, votes and attendance.</span><em>Explore the ward map</em></a><a class="local-map-link" href="/providence-council-test.html"><strong>Providence →</strong><span>Explore council wards and precincts in our local mapping pilot. Coverage is still being developed.</span><em>Explore the map pilot</em></a></div><p><a href="/newport-council-records.html" style="color:#b8dfff">Explore the interactive Newport council records →</a></p></section>
     <!-- project-updates-preview:start --><section class="home-updates-preview" aria-labelledby="homeUpdatesTitle"><div class="home-updates-heading"><h2 id="homeUpdatesTitle">Project updates</h2><a href="/updates.html">View all updates <span aria-hidden="true">→</span></a></div><div class="home-updates-grid"><article class="home-update-card"><div class="update-meta"><span>Local coverage</span><time datetime="2026-11-25T02:03:08Z">Nov 24, 2026</time></div><h3><a href="/updates.html#woonsocket-mayoral-election">Woonsocket mayoral election map and council results</a></h3><p>The Woonsocket mayoral map shows the official 2026 results across 12 precincts. Compare shaded margins, lead-size bubbles and each candidate’s vote share, or select a precinct to see its tally.</p></article><article class="home-update-card"><div class="update-meta"><span>Local coverage</span><time datetime="2026-11-24T04:48:25Z">Nov 23, 2026</time></div><h3><a href="/updates.html#central-falls-council-profile">Central Falls council coverage is live</a></h3><p>Explore all five wards and the seven precincts on the Central Falls map. The city council profile brings together the 2026 ward and at-large election returns, pre-election campaign finance, attendance, recorded votes and charter powers.</p></article><article class="home-update-card"><div class="update-meta"><span>Local research</span><time datetime="2026-11-22T23:15:26Z">Nov 22, 2026</time></div><h3><a href="/updates.html#cranston-legislative-activity-index">New Cranston activity ranking and clearer council profiles</a></h3><p>RIEP has added a provisional Legislative Activity Index for the nine members who served on Cranston’s City Council in 2026. Each named sponsor receives full credit: 1 point for symbolic and advocacy measures, 2 for routine property or administrative approvals, and 5 for substantive local policy, fiscal measures and ordinances. Additional explicit cosponsorships are listed separately.</p></article></div></section><!-- project-updates-preview:end -->
     <section class="below-fold" aria-label="Additional project sections">
-      <section class="news-section" aria-labelledby="newsTitle">
+      <section class="news-section" id="politics-watch" aria-labelledby="newsTitle">
         <div class="news-head">
           <div class="news-copy">
             <div class="news-kicker">Rhode Island Politics Watch</div>
@@ -670,6 +675,17 @@
           </div>
           <div class="news-stamp" id="newsUpdatedAt">Updating headlines…</div>
         </div>
+        <div class="news-filters" id="riPoliticsFilters" role="group" aria-label="Filter by story type" hidden>
+          <button type="button" class="news-nav-btn" data-news-type="" aria-pressed="true">All stories</button>
+          <button type="button" class="news-nav-btn" data-news-type="Reporting" aria-pressed="false">Reporting</button>
+          <button type="button" class="news-nav-btn" data-news-type="Analysis" aria-pressed="false">Analysis</button>
+          <button type="button" class="news-nav-btn" data-news-type="Opinion" aria-pressed="false">Opinion</button>
+          <span class="news-filter-count" id="riPoliticsFilterCount" role="status"></span>
+        </div>
+        <details class="news-ratings-info">
+          <summary>How stories and outlets are labeled</summary>
+          <p>Story types come from publisher labels or RIEP review. All stories includes items without a confirmed type. AllSides ratings describe outlets or their news coverage. Some local sources have no verified rating. Ratings are credited to <a href="https://www.allsides.com/media-bias/media-bias-ratings">AllSides</a> under <a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a>.</p>
+        </details>
         <div class="news-grid" id="riPoliticsNewsGrid" hidden></div>
         <div class="news-carousel-controls" id="riPoliticsNewsControls" hidden>
           <button type="button" class="news-nav-btn" id="riPoliticsPrev">← Newer</button>
@@ -1708,11 +1724,6 @@
       });
     }
 
-    function truncateCopy(value, maxLength) {
-      if (!value || value.length <= maxLength) return value;
-      return `${value.slice(0, maxLength - 1).trimEnd()}…`;
-    }
-
     function escapeHtml(value) {
       return String(value ?? "")
         .replaceAll("&", "&amp;")
@@ -1720,6 +1731,68 @@
         .replaceAll(">", "&gt;")
         .replaceAll('"', "&quot;")
         .replaceAll("'", "&#39;");
+    }
+
+    const reviewedNewsTypes = {
+  "rhode island current | ag forces crmc do-over vote on tiverton oyster farm case": "Reporting",
+  "the providence journal | who’s new at the ri state house? meet the incoming lawmakers": "Reporting",
+  "what's up newp | new newport city council’s first meeting: liaison assignments, a lobbying contract and a thames street license transfer": "Reporting",
+  "the boston globe | governor-elect foulkes, mayor-elect morales discuss the next chapter for r.i. and providence": "Reporting",
+  "ap news | providence, ri mayor election live results 2026": "Reporting",
+  "steveahlquist.news | affordable ri celebrates four general election wins; looks ahead to fight for working rhode islanders": "Reporting",
+  "wpri.com | which rhode island ballot questions passed in 2026?": "Reporting",
+  "wjar | helena foulkes leads democrats to big night in rhode island": "Reporting",
+  "brown daily herald | after midterms, r.i. senate republican caucus shrinks from 4 to 2 members": "Reporting",
+  "the hill | foulkes clinches rhode island governorship": "Reporting",
+  "uprise ri | rhode island rules for ice at polls as early voting nears": "Reporting",
+  "the guardian | how a small, newly socialist us city became the second to vote to cut ties with israel | rhode island": "Reporting",
+  "fortune | rhode island's new governor spent 25 years at cvs—but she says bad bosses made her a better leader": "Reporting",
+  "ocean state media | tgif: ian donnis’ rhode island politics roundup for dec. 4, 2026": "Analysis",
+  "the new york times | how rhode island voted in the 2026 election by race, gender, age and education": "Analysis",
+  "ballotpedia news | primaries in providence, rhode island, highlight information that endorsements can provide voters": "Analysis",
+  "ms now | thursday’s campaign round-up, 9.10.26: rhode island governor loses in democratic primary": "Analysis"
+};
+    const newsRatings = {"associated press": ["Lean Left","associated-press"],"boston globe": ["Left","boston-globe"],"providence journal": ["Center","providence-journal",true],"new york times": ["Lean Left","new-york-times-news"],"hill": ["Center","hill"],"guardian": ["Left","guardian",true],"fortune": ["Center","fortune"],"ballotpedia": ["Center","ballotpedia"],"ms now": ["Left","ms-now"]};
+    const newsSourceAliases = {
+      "ap news": "associated press", "ap": "associated press", "apnews.com": "associated press",
+      "bostonglobe.com": "boston globe", "providencejournal.com": "providence journal",
+      "nytimes.com": "new york times", "new york times (news)": "new york times",
+      "thehill.com": "hill", "theguardian.com": "guardian", "fortune.com": "fortune",
+      "ballotpedia news": "ballotpedia", "msnbc": "ms now",
+      "oceanstate.media": "ocean state media", "oceanstatemedia.org": "ocean state media"
+    };
+
+    function newsStoryType(item) {
+      const type = { reporting: "Reporting", analysis: "Analysis", opinion: "Opinion" };
+      const explicit = String(item.article_type || "").trim().toLowerCase();
+      const title = String(item.title || "").trim().toLowerCase();
+      const source = String(item.source || "").trim().toLowerCase();
+      const titleLabel = title.match(/^(news analysis|analysis|opinion|editorial|op-ed|commentary)(?:\s*[:|–—]|\s+-)/)?.[1];
+      let path = "";
+      try {
+        path = new URL(item.url || item.link).pathname.toLowerCase();
+      } catch {}
+      const pathLabel = path.split("/").find(part => ["opinion", "editorial", "op-ed", "commentary", "analysis", "news-analysis"].includes(part));
+      const label = explicit || titleLabel || pathLabel;
+      return (Object.hasOwn(type, label) ? type[label] : null)
+        || (["editorial", "op-ed", "commentary"].includes(label) ? "Opinion" : null)
+        || (["news analysis", "news-analysis"].includes(label) ? "Analysis" : null)
+        || reviewedNewsTypes[source + " | " + title] || "";
+    }
+
+    function newsOutletRating(item) {
+      const source = String(item.source || "").trim().toLowerCase().replace(/^the /, "");
+      const key = newsSourceAliases[source] || source;
+      if (key === "new york times" && !["Reporting", "Analysis"].includes(item.storyType)) return "";
+      if (key === "ocean state media") {
+        return '<a class="news-rating" href="https://www.oceanstatemedia.org/about">About Ocean State Media</a>';
+      }
+      if (key === "rhode island current") {
+        return '<a class="news-rating" href="https://mediabiasfactcheck.com/rhode-island-current-bias/">Media Bias/Fact Check assessment</a>';
+      }
+      if (!Object.hasOwn(newsRatings, key)) return "";
+      const [label, slug, lowConfidence] = newsRatings[key];
+      return `<a class="news-rating" href="https://www.allsides.com/news-source/${slug}-media-bias">AllSides: ${label}${lowConfidence ? " · Low confidence" : ""}</a>`;
     }
 
     function renderNewsPage(items, pageIndex) {
@@ -1736,18 +1809,17 @@
       const pageItems = items.slice(safePage * NEWS_PAGE_SIZE, (safePage + 1) * NEWS_PAGE_SIZE);
 
       grid.innerHTML = pageItems.map(item => `
-        <a class="news-card" href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer">
+        <article class="news-card">
           <div class="news-card-source">${escapeHtml(item.source || "Google News")}</div>
-          <div class="news-card-title">${escapeHtml(item.title)}</div>
-          <div class="news-card-summary">${escapeHtml(truncateCopy(item.title, 120))}</div>
+          <a class="news-card-title" href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(item.title)}</a>
           <div class="news-card-footer">
-            <span>${escapeHtml(formatPublishedDate(item.published_at))}</span>
-            <span class="news-card-link">Read story</span>
+            <span>${escapeHtml([item.storyType, formatPublishedDate(item.published_at || item.published)].filter(Boolean).join(" · "))}</span>
+            ${newsOutletRating(item)}
           </div>
-        </a>
+        </article>
       `).join("");
 
-      grid.hidden = false;
+      grid.hidden = !pageItems.length;
       slider.max = String(totalPages - 1);
       slider.value = String(safePage);
       prev.disabled = safePage <= 0;
@@ -1767,16 +1839,31 @@
 
       if (!controls || !slider || !prev || !next || !archiveCount) return;
 
-      const totalPages = Math.max(1, Math.ceil(items.length / NEWS_PAGE_SIZE));
-      archiveCount.textContent = `${items.length} saved`;
-      controls.hidden = items.length <= NEWS_PAGE_SIZE;
-
+      const filters = document.getElementById("riPoliticsFilters");
+      const buttons = filters.querySelectorAll("button[data-news-type]");
+      const count = document.getElementById("riPoliticsFilterCount");
+      const empty = document.getElementById("riPoliticsNewsEmpty");
+      let filtered = items;
       let currentPage = 0;
 
       const update = (page) => {
+        const totalPages = Math.max(1, Math.ceil(filtered.length / NEWS_PAGE_SIZE));
         currentPage = Math.min(Math.max(page, 0), totalPages - 1);
-        renderNewsPage(items, currentPage);
+        archiveCount.textContent = `${filtered.length} shown`;
+        controls.hidden = filtered.length <= NEWS_PAGE_SIZE;
+        renderNewsPage(filtered, currentPage);
       };
+
+      filters.hidden = false;
+      buttons.forEach(button => button.addEventListener("click", () => {
+        const type = button.dataset.newsType;
+        filtered = type ? items.filter(item => item.storyType === type) : items;
+        buttons.forEach(option => option.setAttribute("aria-pressed", String(option === button)));
+        count.textContent = `${filtered.length} ${filtered.length === 1 ? "story" : "stories"}`;
+        empty.textContent = type ? `No stories labeled ${type.toLowerCase()} in the current feed.` : "";
+        empty.hidden = filtered.length > 0;
+        update(0);
+      }));
 
       slider.addEventListener("input", () => {
         update(Number(slider.value || 0));
@@ -1785,7 +1872,7 @@
       prev.addEventListener("click", () => update(currentPage - 1));
       next.addEventListener("click", () => update(currentPage + 1));
 
-      update(0);
+      buttons[0].click();
     }
 
     function renderNews(payload) {
@@ -1797,14 +1884,14 @@
 
       if (!grid || !empty || !stamp || !sourceLabel || !sourceLink) return;
 
-      sourceLabel.textContent = `Source: ${payload?.source_label || "Google News RSS"}`;
+      sourceLabel.textContent = `Source: ${payload?.source_label || payload?.source || "Google News RSS"}`;
       sourceLink.href = payload?.source_url || sourceLink.href;
-      stamp.textContent = formatNewsTimestamp(payload?.generated_at);
+      stamp.textContent = formatNewsTimestamp(payload?.generated_at || payload?.updated_at);
 
       const items = Array.isArray(payload?.items) ? payload.items : [];
 
       if (!items.length) {
-        empty.textContent = "Headline feed is updating. Run the news builder again to publish the latest Rhode Island politics headlines.";
+        empty.textContent = "No headlines are available right now. Please check back later.";
         empty.hidden = false;
         grid.hidden = true;
         grid.innerHTML = "";
@@ -1812,7 +1899,7 @@
       }
 
       empty.hidden = true;
-      bindNewsCarousel(items);
+      bindNewsCarousel(items.map(item => ({ ...item, storyType: newsStoryType(item) })));
     }
 
     function loadNewsBanner() {
