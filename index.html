@@ -479,7 +479,7 @@
     .news-summary { margin:10px 0 0 0;color:rgba(241,245,249,0.8);font-size:15px;line-height:1.58;max-width:540px; }
     .news-meta { display:flex;flex-wrap:wrap;gap:8px 14px;margin-top:16px;color:rgba(226,232,240,0.78);font-size:12px;line-height:1.5; }
     .news-stamp { display:inline-flex;align-items:center;min-height:32px;padding:0 11px;border-radius:999px;background:rgba(191,219,254,0.12);border:1px solid rgba(191,219,254,0.18);color:rgba(226,232,240,0.84);font-size:11px;font-weight:700;white-space:nowrap; }
-    .news-grid { position:relative;z-index:1;margin-top:22px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px; }
+    .news-grid { position:relative;z-index:1;margin-top:22px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:14px; }
     .news-carousel-controls { position:relative;z-index:1;margin-top:18px;display:flex;align-items:center;gap:12px;flex-wrap:wrap; }
     .news-nav-btn { appearance:none;border:1px solid rgba(191,219,254,0.22);background:rgba(255,255,255,0.08);color:rgba(248,250,252,0.92);min-height:36px;min-width:36px;padding:0 12px;border-radius:999px;font-size:12px;font-weight:800;cursor:pointer;transition:transform .16s ease,box-shadow .16s ease,background .16s ease; }
     .news-nav-btn:hover { transform:translateY(-1px);background:rgba(255,255,255,0.12);box-shadow:0 10px 22px rgba(5,10,28,0.14); }
@@ -497,9 +497,12 @@
     .news-card :focus-visible,.news-filters :focus-visible,.news-ratings-info :focus-visible { outline:2px solid #bfdbfe;outline-offset:4px; }
     .news-card-meta { display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;font-size:12px;color:#c6d4e6; }
     .news-card-source { font-weight:750; }
-    .news-outlet-filter { display:inline-flex;align-items:center;gap:7px;color:#e2e8f0;font-size:13px; }
-    .news-outlet-filter select { color:#f8fafc;background:#263956;border:1px solid #647895;border-radius:8px;padding:7px; }
+    .news-outlet-filters { display:flex;align-items:center;flex-wrap:wrap;gap:8px;width:100%;margin-bottom:4px; }
+    .news-outlet-filters .news-nav-btn { border-radius:9px; }
     .news-outlet-badge { display:inline-block;margin-inline-start:6px;padding:2px 6px;border:1px solid #647895;border-radius:6px;color:#dbeafe;font-size:11px;font-weight:600; }
+    .news-lean-left,.news-left { border-inline-start:3px solid #9cbfff; }
+    .news-center { border-inline-start:3px solid #83d8ba; }
+    .news-card-excerpt { margin:0;color:#c6d4e6;font-size:13px;line-height:1.55; }
     .news-card-type { padding:3px 8px;border-radius:8px;background:#304462;color:#e5eefb;font-size:11px;font-weight:700; }
     .news-card-title { font-family:"Sora",sans-serif;font-size:20px;font-weight:650;line-height:1.3;letter-spacing:-0.025em;color:#fff;text-decoration:none;overflow-wrap:anywhere; }
     .news-card-title:hover { text-decoration:underline;text-underline-offset:4px; }
@@ -685,18 +688,16 @@
           <div class="news-stamp" id="newsUpdatedAt">Updating headlines…</div>
         </div>
         <div class="news-filters" id="riPoliticsFilters" role="group" aria-label="Filter news stories" hidden>
+          <div class="news-outlet-filters" role="group" aria-label="Outlet rating">
+            <button type="button" class="news-nav-btn" data-outlet-rating="" aria-pressed="true">All outlets</button>
+            <button type="button" class="news-nav-btn news-center" data-outlet-rating="Center" aria-pressed="false">Central</button>
+            <button type="button" class="news-nav-btn news-lean-left" data-outlet-rating="Lean Left" aria-pressed="false">Left Leaning</button>
+            <button type="button" class="news-nav-btn news-left" data-outlet-rating="Left" aria-pressed="false">Left</button>
+          </div>
           <button type="button" class="news-nav-btn" data-news-type="" aria-pressed="true">All stories</button>
           <button type="button" class="news-nav-btn" data-news-type="Reporting" aria-pressed="false">Reporting</button>
           <button type="button" class="news-nav-btn" data-news-type="Analysis" aria-pressed="false">Analysis</button>
           <button type="button" class="news-nav-btn" data-news-type="Opinion" aria-pressed="false">Opinion</button>
-          <label class="news-outlet-filter">Outlet rating
-            <select id="riPoliticsOutletFilter">
-              <option value="">All outlets</option>
-              <option value="Center">Central</option>
-              <option value="Lean Left">Left Leaning</option>
-              <option value="Left">Left</option>
-            </select>
-          </label>
           <span class="news-filter-count" id="riPoliticsFilterCount" role="status"></span>
         </div>
         <details class="news-ratings-info">
@@ -779,7 +780,7 @@
   <script>
   (function () {
     const newsUrl = "/data/ri_politics_news.json?v=20260701a";
-    const NEWS_PAGE_SIZE = 3;
+    const NEWS_PAGE_SIZE = 4;
     const HOME_MODE_KEY = "riep-home-mode";
     const assets = [
       "/map.html",
@@ -1839,13 +1840,19 @@
       grid.innerHTML = pageItems.map(item => {
         const source = escapeHtml(item.source || "Google News");
         const outletInfo = newsOutletRating(item);
+        const ratingClass = item.rating ? " news-" + item.rating[0].toLowerCase().replaceAll(" ", "-") : "";
+        const summary = String(item.summary || "").trim();
+        const hasExcerpt = summary && !summary.toLowerCase().startsWith(item.title.toLowerCase()) &&
+          !/[<>]|data-[\w-]+="/.test(summary);
+        const excerpt = summary.length > 170 ? summary.slice(0, 170).replace(/\s+\S*$/, "") + "…" : summary;
         return `
-          <article class="news-card">
+          <article class="news-card${ratingClass}">
             <div class="news-card-meta">
               <span class="news-card-source">${source}${item.rating ? ` <span class="news-outlet-badge" title="AllSides outlet rating${item.rating[2] ? " · Low confidence" : ""}">${outletRatingLabels[item.rating[0]]}</span>` : ""}</span>
               ${item.storyType ? `<span class="news-card-type">${escapeHtml(item.storyType)}</span>` : ""}
             </div>
             <a class="news-card-title" href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(item.title)}</a>
+            ${hasExcerpt ? `<p class="news-card-excerpt">${escapeHtml(excerpt)}</p>` : ""}
             <div class="news-card-footer">
               <span>${escapeHtml(formatPublishedDate(item.published_at || item.published))}</span>
               ${outletInfo ? `
@@ -1882,7 +1889,8 @@
       const buttons = filters.querySelectorAll("button[data-news-type]");
       const count = document.getElementById("riPoliticsFilterCount");
       const empty = document.getElementById("riPoliticsNewsEmpty");
-      const outletFilter = document.getElementById("riPoliticsOutletFilter");
+      const outletButtons = filters.querySelectorAll("button[data-outlet-rating]");
+      let rating = "";
       let storyType = "";
       let filtered = items;
       let currentPage = 0;
@@ -1896,7 +1904,6 @@
       };
 
       const applyFilters = () => {
-        const rating = outletFilter.value;
         filtered = items.filter(item =>
           (!storyType || item.storyType === storyType) && (!rating || item.rating?.[0] === rating)
         );
@@ -1912,7 +1919,11 @@
         buttons.forEach(option => option.setAttribute("aria-pressed", String(option === button)));
         applyFilters();
       }));
-      outletFilter.addEventListener("change", applyFilters);
+      outletButtons.forEach(button => button.addEventListener("click", () => {
+        rating = button.dataset.outletRating;
+        outletButtons.forEach(option => option.setAttribute("aria-pressed", String(option === button)));
+        applyFilters();
+      }));
 
       slider.addEventListener("input", () => {
         update(Number(slider.value || 0));
