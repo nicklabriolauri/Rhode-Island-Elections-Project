@@ -497,6 +497,9 @@
     .news-card :focus-visible,.news-filters :focus-visible,.news-ratings-info :focus-visible { outline:2px solid #bfdbfe;outline-offset:4px; }
     .news-card-meta { display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;font-size:12px;color:#c6d4e6; }
     .news-card-source { font-weight:750; }
+    .news-outlet-filter { display:inline-flex;align-items:center;gap:7px;color:#e2e8f0;font-size:13px; }
+    .news-outlet-filter select { color:#f8fafc;background:#263956;border:1px solid #647895;border-radius:8px;padding:7px; }
+    .news-outlet-badge { display:inline-block;margin-inline-start:6px;padding:2px 6px;border:1px solid #647895;border-radius:6px;color:#dbeafe;font-size:11px;font-weight:600; }
     .news-card-type { padding:3px 8px;border-radius:8px;background:#304462;color:#e5eefb;font-size:11px;font-weight:700; }
     .news-card-title { font-family:"Sora",sans-serif;font-size:20px;font-weight:650;line-height:1.3;letter-spacing:-0.025em;color:#fff;text-decoration:none;overflow-wrap:anywhere; }
     .news-card-title:hover { text-decoration:underline;text-underline-offset:4px; }
@@ -681,11 +684,19 @@
           </div>
           <div class="news-stamp" id="newsUpdatedAt">Updating headlines…</div>
         </div>
-        <div class="news-filters" id="riPoliticsFilters" role="group" aria-label="Filter by story type" hidden>
+        <div class="news-filters" id="riPoliticsFilters" role="group" aria-label="Filter news stories" hidden>
           <button type="button" class="news-nav-btn" data-news-type="" aria-pressed="true">All stories</button>
           <button type="button" class="news-nav-btn" data-news-type="Reporting" aria-pressed="false">Reporting</button>
           <button type="button" class="news-nav-btn" data-news-type="Analysis" aria-pressed="false">Analysis</button>
           <button type="button" class="news-nav-btn" data-news-type="Opinion" aria-pressed="false">Opinion</button>
+          <label class="news-outlet-filter">Outlet rating
+            <select id="riPoliticsOutletFilter">
+              <option value="">All outlets</option>
+              <option value="Center">Central</option>
+              <option value="Lean Left">Left Leaning</option>
+              <option value="Left">Left</option>
+            </select>
+          </label>
           <span class="news-filter-count" id="riPoliticsFilterCount" role="status"></span>
         </div>
         <details class="news-ratings-info">
@@ -1786,18 +1797,29 @@
         || reviewedNewsTypes[source + " | " + title] || "";
     }
 
-    function newsOutletRating(item) {
+    const outletRatingLabels = { Center: "Central", "Lean Left": "Left Leaning", Left: "Left" };
+
+    function newsOutletKey(item) {
       const source = String(item.source || "").trim().toLowerCase().replace(/^the /, "");
-      const key = newsSourceAliases[source] || source;
-      if (key === "new york times" && !["Reporting", "Analysis"].includes(item.storyType)) return "";
+      return newsSourceAliases[source] || source;
+    }
+
+    function getNewsRating(item) {
+      const key = newsOutletKey(item);
+      if (key === "new york times" && !["Reporting", "Analysis"].includes(item.storyType)) return null;
+      return Object.hasOwn(newsRatings, key) ? newsRatings[key] : null;
+    }
+
+    function newsOutletRating(item) {
+      const key = newsOutletKey(item);
       if (key === "ocean state media") {
         return '<a class="news-rating" href="https://www.oceanstatemedia.org/about">About Ocean State Media</a>';
       }
       if (key === "rhode island current") {
         return '<a class="news-rating" href="https://mediabiasfactcheck.com/rhode-island-current-bias/">Media Bias/Fact Check assessment</a>';
       }
-      if (!Object.hasOwn(newsRatings, key)) return "";
-      const [label, slug, lowConfidence] = newsRatings[key];
+      if (!item.rating) return "";
+      const [label, slug, lowConfidence] = item.rating;
       return `<a class="news-rating" href="https://www.allsides.com/news-source/${slug}-media-bias">AllSides: ${label}${lowConfidence ? " · Low confidence" : ""}</a><span class="news-rating-scope">Outlet-level assessment</span>`;
     }
 
@@ -1820,7 +1842,7 @@
         return `
           <article class="news-card">
             <div class="news-card-meta">
-              <span class="news-card-source">${source}</span>
+              <span class="news-card-source">${source}${item.rating ? ` <span class="news-outlet-badge" title="AllSides outlet rating${item.rating[2] ? " · Low confidence" : ""}">${outletRatingLabels[item.rating[0]]}</span>` : ""}</span>
               ${item.storyType ? `<span class="news-card-type">${escapeHtml(item.storyType)}</span>` : ""}
             </div>
             <a class="news-card-title" href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(item.title)}</a>
@@ -1860,6 +1882,8 @@
       const buttons = filters.querySelectorAll("button[data-news-type]");
       const count = document.getElementById("riPoliticsFilterCount");
       const empty = document.getElementById("riPoliticsNewsEmpty");
+      const outletFilter = document.getElementById("riPoliticsOutletFilter");
+      let storyType = "";
       let filtered = items;
       let currentPage = 0;
 
@@ -1871,16 +1895,24 @@
         renderNewsPage(filtered, currentPage);
       };
 
-      filters.hidden = false;
-      buttons.forEach(button => button.addEventListener("click", () => {
-        const type = button.dataset.newsType;
-        filtered = type ? items.filter(item => item.storyType === type) : items;
-        buttons.forEach(option => option.setAttribute("aria-pressed", String(option === button)));
+      const applyFilters = () => {
+        const rating = outletFilter.value;
+        filtered = items.filter(item =>
+          (!storyType || item.storyType === storyType) && (!rating || item.rating?.[0] === rating)
+        );
         count.textContent = `${filtered.length} ${filtered.length === 1 ? "story" : "stories"}`;
-        empty.textContent = type ? `No stories labeled ${type.toLowerCase()} in the current feed.` : "";
+        empty.textContent = "No stories match these filters in the current feed.";
         empty.hidden = filtered.length > 0;
         update(0);
+      };
+
+      filters.hidden = false;
+      buttons.forEach(button => button.addEventListener("click", () => {
+        storyType = button.dataset.newsType;
+        buttons.forEach(option => option.setAttribute("aria-pressed", String(option === button)));
+        applyFilters();
       }));
+      outletFilter.addEventListener("change", applyFilters);
 
       slider.addEventListener("input", () => {
         update(Number(slider.value || 0));
@@ -1889,7 +1921,7 @@
       prev.addEventListener("click", () => update(currentPage - 1));
       next.addEventListener("click", () => update(currentPage + 1));
 
-      buttons[0].click();
+      applyFilters();
     }
 
     function renderNews(payload) {
@@ -1916,7 +1948,10 @@
       }
 
       empty.hidden = true;
-      bindNewsCarousel(items.map(item => ({ ...item, storyType: newsStoryType(item) })));
+      bindNewsCarousel(items.map(item => {
+        const story = { ...item, storyType: newsStoryType(item) };
+        return { ...story, rating: getNewsRating(story) };
+      }));
     }
 
     function loadNewsBanner() {
