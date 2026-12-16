@@ -719,15 +719,7 @@
           <button type="button" class="news-nav-btn" id="riPoliticsNext">Older →</button>
         </div>
         <div class="news-empty" id="riPoliticsNewsEmpty">Headline feed is loading. If it does not appear, the feed source may be refreshing.</div>
-        <details id="riPoliticsArchive" class="news-ratings-info" hidden>
-          <summary>Rhode Island Political News Archive</summary>
-          <div class="news-filters">
-            <input id="riPoliticsArchiveSearch" type="search" placeholder="Search archived headlines" aria-label="Search archived headlines">
-            <select id="riPoliticsArchiveMonth" aria-label="Filter archive by month"><option value="">All months</option></select>
-            <select id="riPoliticsArchiveOutlet" aria-label="Filter archive by outlet"><option value="">All outlets</option></select>
-          </div>
-          <div id="riPoliticsArchiveResults"></div>
-        </details>
+        <p><a class="news-nav-btn" href="/news-archive.html" target="_blank" rel="noopener">Browse Political News Archive ↗</a></p>
       </section>
 
       <section class="info-section" id="mission-preview">
@@ -1970,33 +1962,8 @@
       }).sort((a,b) => (Date.parse(b.published) || 0) - (Date.parse(a.published) || 0));
       const cutoff = Date.now() - 7 * 86400000;
       const items = all.filter(item => Date.parse(item.published) >= cutoff).slice(0,20);
-      const archived = all.filter(item => !items.includes(item));
-      const archive = document.getElementById("riPoliticsArchive");
-      const search = document.getElementById("riPoliticsArchiveSearch");
-      const month = document.getElementById("riPoliticsArchiveMonth");
-      const outlet = document.getElementById("riPoliticsArchiveOutlet");
-      const results = document.getElementById("riPoliticsArchiveResults");
-      for (const [select, values] of [[month, archived.map(x => (x.published || "").slice(0,7))], [outlet, archived.map(x => x.source)]]) {
-        for (const value of [...new Set(values)].filter(Boolean).sort().reverse()) {
-          const option = document.createElement("option"); option.value = value; option.textContent = value; select.append(option);
-        }
-      }
-      const renderArchive = () => {
-        results.replaceChildren();
-        const q = search.value.toLowerCase().trim();
-        const matches = archived.filter(x => (!month.value || (x.published || "").startsWith(month.value)) && (!outlet.value || x.source === outlet.value) && (!q || (x.title + " " + x.source).toLowerCase().includes(q)));
-        const count = document.createElement("p"); count.textContent = matches.length + " archived stories"; results.append(count);
-        for (const item of matches) {
-          const row = document.createElement("p"); const link = document.createElement("a");
-          link.href = item.url; link.target = "_blank"; link.rel = "noopener noreferrer"; link.textContent = item.title;
-          row.append(link, document.createTextNode(" — " + item.source + " · " + (item.published || "").slice(0,10))); results.append(row);
-        }
-      };
-      search.addEventListener("input", renderArchive); month.addEventListener("change", renderArchive); outlet.addEventListener("change", renderArchive);
-      archive.hidden = !archived.length; renderArchive();
-
       if (!items.length) {
-        empty.textContent = "No headlines published in the last seven days are available. Browse the archive below.";
+        empty.textContent = "No headlines published in the last seven days are available. Browse the dedicated news archive.";
         empty.hidden = false;
         grid.hidden = true;
         grid.innerHTML = "";
