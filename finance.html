@@ -3648,6 +3648,7 @@
           oct.latest_filing_href="/data/finance-documents/mia-a-ackerman-2026-10-26-amended.pdf"; oct.original_documents=[{label:"Amended filing",period:oct.reporting_period_label,href:oct.latest_filing_href},{label:"Original filing (superseded)",period:oct.reporting_period_label,href:"/data/finance-documents/mia-a-ackerman-2026-10-26-original.pdf"}];
           nov.latest_filing_href="/data/finance-documents/mia-a-ackerman-2026-11-30.pdf"; nov.original_documents=[{label:"Post-election filing",period:nov.reporting_period_label,href:nov.latest_filing_href}];
           const history=[...(ack.archived_reporting_periods||[]),prior,oct].filter(p=>p.reporting_period_end!=="2026-11-30");
+          for(const period of history){if(period.reporting_period_end==="2026-06-30"||/6\/30\/2026|June 30, 2026|Q2 2026/.test(period.reporting_period_label||period.report_label||"")){period.latest_filing_href="/data/finance-documents/mia-a-ackerman-2026-06-30-q2.pdf";period.original_documents=[{label:"Q2 filing",period:period.reporting_period_label,href:period.latest_filing_href}];}}
           Object.assign(ack,nov,{archived_reporting_periods:history,filing_history:[...history,nov].map(p=>({label:p.report_label,reporting_period_label:p.reporting_period_label,money_raised:p.money_raised,money_spent:p.money_spent,ending_cash:p.ending_cash,net_change:p.net_change}))});
         }
         const profile = getRequestedProfile(data.profiles || []);
