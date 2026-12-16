@@ -117,10 +117,15 @@ async function load(c, target) {
       folds.forEach(f => f.open = opening);
       expand.textContent = opening ? 'Collapse all sections' : 'Expand all sections';
     });
+    window.RIEPMobileSocial?.(c,target);
     // Only the site's two vetted voting widgets execute; source-page scripts never do.
     if (target.querySelector('[data-voting-widget]')) {
+      const widget=target.querySelector('[data-voting-widget]');
+      const fold=widget.closest('details.profile-section');
+      if(fold){fold.querySelector('summary').textContent='Voting patterns · W-NOMINATE';fold.id='mobile-voting-patterns';}
+      
       const script = document.createElement('script');
-      script.src = c.chamber === 'house' ? '/candidates/house-voting-patterns/pilot.js?v=20261014-mobile' : '/candidates/voting-patterns/pilot.js?v=20261014-mobile';
+      script.src = '/candidates/voting-patterns/pilot.js?v=20261215-mobile'; script.dataset.chamber=c.chamber;
       script.onload = script.onerror = () => script.remove();
       document.head.append(script);
     }

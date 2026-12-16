@@ -13,7 +13,7 @@ function card(c){return `<article class="candidate">${avatar(c)}<div><a class="n
 function race(c,d){const cs=data.candidates.filter(p=>p.chamber===c&&String(p.district)===String(d));const r=data.ratings.find(r=>r.chamber===c&&Number(r.district)===Number(d));return `<section><div class="race-title"><h2>${chamber(c)} District ${esc(d)}</h2><a class="race-link" href="/running.html?chamber=${c}&amp;district=${encodeURIComponent(d)}&amp;election=general">View race ↗</a></div>${window.RIEPResults2026?.district(c,d) || ''}<div class="candidate-list">${cs.length?cs.map(card).join(''):'<p>Candidate information is being updated.</p>'}</div></section>`;}
 function progress(){const tasks=[['Choose your districts',!!state.districts.house&&!!state.districts.senate],['Explore a House candidate',data.candidates.some(c=>c.chamber==='house'&&String(c.district)===String(state.districts.house)&&state.visited.includes(c.slug))],['Explore a Senate candidate',data.candidates.some(c=>c.chamber==='senate'&&String(c.district)===String(state.districts.senate)&&state.visited.includes(c.slug))],['Finish the civic quiz',state.quizComplete]];const done=tasks.filter(t=>t[1]).length;return `<section class="panel"><span class="eyebrow">Know your ballot</span><h2>${done} of 4 steps explored</h2><div class="progress" role="progressbar" aria-label="Guide exploration" aria-valuemin="0" aria-valuemax="4" aria-valuenow="${done}"><span style="width:${done*25}%"></span></div>${tasks.map(([t,d])=>`<div class="task"><span>${t}</span><span class="${d?'done':'muted'}">${d?'Done':'To explore'}</span></div>`).join('')}<p class="note">Progress tracks exploration, not political preferences.</p></section>`;}
 function ballot(){app.innerHTML=`<section class="intro"><span class="eyebrow">Your Rhode Island voter guide · 2026</span><h1>Who’s on your ballot?</h1><p class="muted">Find your House and Senate candidates. Read their priorities, records, and campaign finances.</p></section><section class="panel"><h2 style="margin-top:0">Find my candidates</h2><form id="addressForm"><label for="addressInput">Rhode Island street address</label><input id="addressInput" type="text" autocomplete="street-address" placeholder="Street number, street, town, ZIP" required><button class="primary" id="addressSubmit">Find my districts</button></form><p class="note">Address searches are sent to the ArcGIS geocoder. RIEP does not save your address in this guide; only your district choices stay on this device.</p><div id="addressStatus" role="status" aria-live="polite"></div><div id="addressMatches"></div><details><summary>Know your districts? Choose them here.</summary><form id="districtForm"><div class="fields"><div><label for="houseDistrict">House</label><select id="houseDistrict">${options(75,state.districts.house)}</select></div><div><label for="senateDistrict">Senate</label><select id="senateDistrict">${options(38,state.districts.senate)}</select></div></div><button class="secondary" style="width:100%">Show my races</button></form></details></section><p class="notice">This guide covers State House and Senate races, with profiles for all nine Cranston ward and citywide council winners. It is not an official ballot. <a href="https://vote.sos.ri.gov/">Check your full official ballot ↗</a></p>${state.districts.house?race('house',state.districts.house):''}${state.districts.senate?race('senate',state.districts.senate):''}${window.RIEPLocalRepresentation?.renderGroup(state.municipality,state.precinct)||''}${progress()}<a class="secondary" href="#learn">Try a one-minute civic quiz →</a><p class="note">District matches use the site's precinct boundary records. Confirm your assignment with the official voter lookup.</p>`;
- document.getElementById('districtForm').onsubmit=e=>{e.preventDefault();state.municipality='';state.precinct='';state.districts={house:document.getElementById('houseDistrict').value,senate:document.getElementById('senateDistrict').value};persist();ballot();};document.getElementById('addressForm').onsubmit=findAddress;}
+ document.getElementById('districtForm').onsubmit=e=>{e.preventDefault();state.municipality='';state.precinct='';state.districts={house:document.getElementById('houseDistrict').value,senate:document.getElementById('senateDistrict').value};persist();ballot();};document.getElementById('addressForm').onsubmit=findAddress;const n=document.createElement("section");n.className="panel mobile-home-news";n.innerHTML='<div class="race-title"><h2>News Cycle</h2><a href="#news">All news →</a></div><div></div>';app.append(n);mobileNews(n.lastElementChild,true);}
 function explore(){app.innerHTML=`<span class="eyebrow">Meet the candidates</span><h1>Browse candidates</h1><label for="candidateSearch">Candidate name or town</label><input id="candidateSearch" type="search" placeholder="Search candidates"><div class="fields"><div><label for="chamberFilter">Chamber</label><select id="chamberFilter"><option value="">House &amp; Senate</option><option value="house">House</option><option value="senate">Senate</option></select></div><div><label for="districtFilter">District</label><select id="districtFilter"><option value="">All districts</option></select></div></div><p class="search-count" id="searchCount" role="status"></p><div class="candidate-list" id="searchResults"></div>`;
  const search=document.getElementById('candidateSearch'),cf=document.getElementById('chamberFilter'),df=document.getElementById('districtFilter');function update(){const q=search.value.trim().toLowerCase(),cs=data.candidates.filter(c=>(!cf.value||cf.value===c.chamber)&&(!df.value||Number(df.value)===c.district)&&(`${c.name} ${c.hometown}`.toLowerCase().includes(q)));document.getElementById('searchCount').textContent=`${cs.length} general-election candidates`;document.getElementById('searchResults').innerHTML=cs.map(card).join('')||'<p>No candidates match. Try a different name or district.</p>';}
  search.oninput=update;df.onchange=update;cf.onchange=()=>{df.innerHTML='<option value="">All districts</option>'+Array.from({length:cf.value==='senate'?38:75},(_,i)=>`<option>${i+1}</option>`).join('');update();};cf.onchange();}
@@ -29,7 +29,84 @@ function learn(){if(quizIndex>=quiz.length){const score=quizAnswers.filter((a,i)
  const q=quiz[quizIndex],answered=quizAnswers[quizIndex]!==undefined;app.innerHTML=`<span class="eyebrow">Know your government</span><h1>Rhode Island civic quiz</h1><p class="question-progress">Question ${quizIndex+1} of ${quiz.length}</p><section class="panel"><h2 style="margin-top:0">${q.q}</h2>${q.a.map((a,i)=>`<button class="answer ${answered&&i===q.correct?'correct':answered&&i===quizAnswers[quizIndex]?'wrong':''}" data-answer="${i}" ${answered?'disabled':''}>${a}</button>`).join('')}${answered?`<div class="feedback" role="status"><strong>${quizAnswers[quizIndex]===q.correct?'That’s right.':'A useful distinction.'}</strong><p>${q.why}</p><a href="${q.source}">Read the source ↗</a></div><button class="primary" id="nextQuestion" style="margin-top:14px">${quizIndex===quiz.length-1?'Finish quiz':'Next question'} →</button>`:'<p class="note">Choose an answer to see the explanation. No political preferences are collected.</p>'}</section>`;app.querySelectorAll('[data-answer]').forEach(b=>b.onclick=()=>{quizAnswers[quizIndex]=Number(b.dataset.answer);learn();});const next=document.getElementById('nextQuestion');if(next)next.onclick=()=>{quizIndex++;learn();};}
 function saved(){const cs=data.candidates.filter(c=>state.saved.includes(c.slug));app.innerHTML=`<span class="eyebrow">Your reading list</span><h1>Saved candidates</h1><p class="muted">Bookmarks are private to this browser. Saving a candidate is not an endorsement.</p><div class="candidate-list">${cs.length?cs.map(card).join(''):'<section class="panel"><h2>No saved candidates yet.</h2><p>Tap the star beside a candidate to bookmark their profile.</p><a class="primary" href="#explore">Explore candidates →</a></section>'}</div><button class="reset" id="clearDevice">Clear saved candidates, districts and progress</button>`;document.getElementById('clearDevice').onclick=()=>{if(confirm('Clear your saved candidates, district choices and learning progress on this device?')){state={districts:{house:'',senate:''},saved:[],visited:[],quizComplete:false};persist();saved();}};}
 app.addEventListener('click',e=>{const b=e.target.closest('[data-save]');if(!b)return;const slug=b.dataset.save;state.saved=state.saved.includes(slug)?state.saved.filter(s=>s!==slug):[...state.saved,slug];persist();b.setAttribute('aria-pressed',String(state.saved.includes(slug)));b.setAttribute('aria-label',`${state.saved.includes(slug)?'Unsave':'Save'} ${data.candidates.find(c=>c.slug===slug).name}`);b.textContent=state.saved.includes(slug)?'★':'☆';if(location.hash==='#saved')saved();});
-function route(){if(!data)return;const route=location.hash.slice(1)||'ballot';if(route.startsWith('candidate/'))candidate(decodeURIComponent(route.slice(10)));else{profileReturn=['ballot','explore','saved'].includes(route)?route:profileReturn;({ballot,explore,learn,saved}[route]||ballot)();}document.querySelectorAll('[data-tab]').forEach(a=>{const active=a.dataset.tab===(route.startsWith('candidate/')?profileReturn:route);active?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current');});window.scrollTo(0,0);app.focus({preventScroll:true});}
+    const reviewedNewsTypes = {
+  "rhode island current | ag forces crmc do-over vote on tiverton oyster farm case": "Reporting",
+  "the providence journal | who’s new at the ri state house? meet the incoming lawmakers": "Reporting",
+  "what's up newp | new newport city council’s first meeting: liaison assignments, a lobbying contract and a thames street license transfer": "Reporting",
+  "the boston globe | governor-elect foulkes, mayor-elect morales discuss the next chapter for r.i. and providence": "Reporting",
+  "ap news | providence, ri mayor election live results 2026": "Reporting",
+  "steveahlquist.news | affordable ri celebrates four general election wins; looks ahead to fight for working rhode islanders": "Reporting",
+  "wpri.com | which rhode island ballot questions passed in 2026?": "Reporting",
+  "wjar | helena foulkes leads democrats to big night in rhode island": "Reporting",
+  "brown daily herald | after midterms, r.i. senate republican caucus shrinks from 4 to 2 members": "Reporting",
+  "the hill | foulkes clinches rhode island governorship": "Reporting",
+  "uprise ri | rhode island rules for ice at polls as early voting nears": "Reporting",
+  "the guardian | how a small, newly socialist us city became the second to vote to cut ties with israel | rhode island": "Reporting",
+  "fortune | rhode island's new governor spent 25 years at cvs—but she says bad bosses made her a better leader": "Reporting",
+  "ocean state media | tgif: ian donnis’ rhode island politics roundup for dec. 4, 2026": "Analysis",
+  "the new york times | how rhode island voted in the 2026 election by race, gender, age and education": "Analysis",
+  "ballotpedia news | primaries in providence, rhode island, highlight information that endorsements can provide voters": "Analysis",
+  "ms now | thursday’s campaign round-up, 9.10.26: rhode island governor loses in democratic primary": "Analysis"
+};
+    const newsRatings = {"associated press": ["Lean Left","associated-press"],"boston globe": ["Left","boston-globe"],"providence journal": ["Center","providence-journal",true],"new york times": ["Lean Left","new-york-times-news"],"hill": ["Center","hill"],"guardian": ["Left","guardian",true],"fortune": ["Center","fortune"],"ballotpedia": ["Center","ballotpedia"],"ms now": ["Left","ms-now"]};
+    const newsSourceAliases = {
+      "ap news": "associated press", "ap": "associated press", "apnews.com": "associated press",
+      "bostonglobe.com": "boston globe", "providencejournal.com": "providence journal",
+      "nytimes.com": "new york times", "new york times (news)": "new york times",
+      "thehill.com": "hill", "theguardian.com": "guardian", "fortune.com": "fortune",
+      "ballotpedia news": "ballotpedia", "msnbc": "ms now",
+      "oceanstate.media": "ocean state media", "oceanstatemedia.org": "ocean state media"
+    };
+
+    function newsStoryType(item) {
+      const type = { reporting: "Reporting", analysis: "Analysis", opinion: "Opinion" };
+      const explicit = String(item.article_type || "").trim().toLowerCase();
+      const title = String(item.title || "").trim().toLowerCase();
+      const source = String(item.source || "").trim().toLowerCase();
+      const titleLabel = title.match(/^(news analysis|analysis|opinion|editorial|op-ed|commentary)(?:\s*[:|–—]|\s+-)/)?.[1];
+      let path = "";
+      try {
+        path = new URL(item.url || item.link).pathname.toLowerCase();
+      } catch {}
+      const pathLabel = path.split("/").find(part => ["opinion", "editorial", "op-ed", "commentary", "analysis", "news-analysis"].includes(part));
+      const label = explicit || titleLabel || pathLabel;
+      return (Object.hasOwn(type, label) ? type[label] : null)
+        || (["editorial", "op-ed", "commentary"].includes(label) ? "Opinion" : null)
+        || (["news analysis", "news-analysis"].includes(label) ? "Analysis" : null)
+        || reviewedNewsTypes[source + " | " + title] || "";
+    }
+
+    const outletRatingLabels = { Center: "Central", "Lean Left": "Left", Left: "Left", "Lean Right": "Right", Right: "Right" };
+
+    function newsOutletKey(item) {
+      const source = String(item.source || "").trim().toLowerCase().replace(/^the /, "");
+      return newsSourceAliases[source] || source;
+    }
+
+    function getNewsRating(item) {
+      const key = newsOutletKey(item);
+      if (key === "new york times" && !["Reporting", "Analysis"].includes(item.storyType)) return null;
+      return Object.hasOwn(newsRatings, key) ? newsRatings[key] : null;
+    }
+
+
+let newsCache;
+async function mobileNews(target,compact=false){
+ target.innerHTML='<p role="status">Loading headlines…</p>';
+ try{
+ const d=newsCache||(newsCache=await json('/data/ri_politics_news.json'));
+ const rows=(d.items||[]).filter(x=>{try{return ['https:','http:'].includes(new URL(x.url||x.link).protocol)}catch{return false}}).map(x=>{const story={...x,storyType:newsStoryType(x)};const rating=getNewsRating(story);return {...story,ratingGroup:rating?outletRatingLabels[rating[0]]:''}});
+ if(!target.isConnected)return;
+ target.innerHTML='<div class="mobile-news-filters"><label>Article type<select data-type><option value="">All stories</option><option>Reporting</option><option>Analysis</option><option>Opinion</option></select></label><label>Outlet classification<select data-rating><option value="">All classifications</option><option>Left</option><option>Central</option><option>Right</option></select></label></div><div class="mobile-news-list"></div><p class="note">Outlet classifications use existing AllSides ratings; unrated sources remain in All classifications.</p><a class="secondary" href="/news-archive.html">Browse the full news archive →</a>';
+ const type=target.querySelector('[data-type]'),rating=target.querySelector('[data-rating]'),list=target.querySelector('.mobile-news-list');
+ function draw(){const a=rows.filter(x=>(!type.value||x.storyType===type.value)&&(!rating.value||x.ratingGroup===rating.value));list.innerHTML=a.slice(0,compact?6:20).map(x=>'<article><div class="news-meta">'+esc(x.source)+' · '+esc(String(x.published||'').slice(0,10))+'</div><a href="'+esc(x.url||x.link)+'" target="_blank" rel="noopener noreferrer">'+esc(x.title)+'</a><div class="news-meta">'+esc([x.storyType,x.ratingGroup].filter(Boolean).join(' · '))+'</div></article>').join('')||'<p>No matching headlines.</p>';}
+ type.onchange=rating.onchange=draw;draw();
+ }catch{if(target.isConnected)target.innerHTML='<p>Headlines could not load. <a href="/news-archive.html">Open the archive →</a></p>';}
+}
+function news(){app.innerHTML='<span class="eyebrow">Reporting from across the Ocean State</span><h1>News Cycle</h1><div id="mobileNews"></div>';mobileNews(document.getElementById('mobileNews'));}
+function maps(){app.innerHTML='<span class="eyebrow">Explore Rhode Island</span><h1>Interactive maps</h1><section class="panel"><label for="mapChoice">Choose a map</label><select id="mapChoice"><option value="/map.html">Statewide districts & precincts</option><option value="/cranston-map.html?colors=returns">Cranston wards</option><option value="/central-falls-map.html">Central Falls</option><option value="/newport-map.html">Newport wards</option><option value="/woonsocket-mayor-map.html">Woonsocket mayoral map</option><option value="/providence-council-test.html">Providence wards</option></select><a class="primary" id="openMap" href="/map.html">Open selected map →</a></section><a class="secondary" href="#learn">Civic learning & quiz →</a>';document.getElementById('mapChoice').onchange=e=>document.getElementById('openMap').href=e.target.value;}
+
+function route(){if(!data)return;const route=location.hash.slice(1)||'ballot';if(route.startsWith('candidate/'))candidate(decodeURIComponent(route.slice(10)));else{profileReturn=['ballot','explore','saved'].includes(route)?route:profileReturn;({ballot,explore,learn,saved,news,maps}[route]||ballot)();}document.querySelectorAll('[data-tab]').forEach(a=>{const active=a.dataset.tab===(route.startsWith('candidate/')?profileReturn:route);active?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current');});window.scrollTo(0,0);app.focus({preventScroll:true});}
 function inRing(p,r){let inside=false;for(let i=0,j=r.length-1;i<r.length;j=i++){const [x,y]=r[i],[xx,yy]=r[j];if((y>p[1])!==(yy>p[1])&&p[0]<(xx-x)*(p[1]-y)/((yy-y)||Number.EPSILON)+x)inside=!inside;}return inside;}
 function inPolygon(p,r){return inRing(p,r[0])&&!r.slice(1).some(h=>inRing(p,h));}
 async function json(url){const r=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(30000)});if(!r.ok)throw Error('This resource is temporarily unavailable.');return r.json();}
