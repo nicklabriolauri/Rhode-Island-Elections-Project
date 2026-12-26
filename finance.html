@@ -3040,6 +3040,10 @@
     function filingView(choice, latest) {
       // Use a complete snapshot, never fill missing historical amounts with latest data.
       const selected = {...choice.snapshot};
+      selected.top_donors = [...(selected.top_donors || [])].sort((a, b) =>
+        Number(b.amount || 0) - Number(a.amount || 0) ||
+        String(a.donor || "").localeCompare(String(b.donor || ""))
+      );
       selected.filing_history = latest.filing_history || [];
       const docs = selected.original_documents || [];
       selected.original_documents = selected.latest_filing_href
@@ -3082,7 +3086,7 @@
       document.title = `${profile.candidate_name} | Campaign Finance | Rhode Island Elections Project`;
       app.innerHTML = `
         ${buildHero(selected, buildFilingControl(choices, choice, selected))}
-        ${totals ? `<article class="panel section-card"><div class="section-label">Available filing totals</div><p>${escapeHtml(totals.period_label)} · ${formatCurrency(totals.raised)} raised · ${formatCurrency(totals.spent)} spent · ${formatCurrency(totals.cash)} ending cash</p><p>${escapeHtml(profile.funding_summary || "")}</p></article>` : ""}
+        ${totals ? `<article class="panel section-card"><div class="section-label">Available filing totals</div><p>${escapeHtml(totals.period_label)} · ${formatCurrency(totals.raised)} raised · ${formatCurrency(totals.spent)} spent · ${formatCurrency(totals.cash)} ending cash</p><p>${escapeHtml(profile.funding_summary || "")}</p><p>${escapeHtml(profile.filing_coverage_note || "")}</p></article>` : ""}
         ${buildMunicipalAccounting(selected)}
         ${selected.finance_audit_note ? `<article class="panel section-card" role="note"><div class="section-label">Source verification note</div><p>${escapeHtml(selected.finance_audit_note)}</p></article>` : ""}
         <section class="content-grid">
