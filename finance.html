@@ -3078,9 +3078,11 @@
       const requested = requestedPeriod || new URLSearchParams(window.location.search).get("period") || "latest";
       const choice = choices.find(item => item.key === requested) || choices[0];
       const selected = filingView(choice, profile);
+      const totals = profile.covered_finance_totals;
       document.title = `${profile.candidate_name} | Campaign Finance | Rhode Island Elections Project`;
       app.innerHTML = `
         ${buildHero(selected, buildFilingControl(choices, choice, selected))}
+        ${totals ? `<article class="panel section-card"><div class="section-label">Available filing totals</div><p>${escapeHtml(totals.period_label)} · ${formatCurrency(totals.raised)} raised · ${formatCurrency(totals.spent)} spent · ${formatCurrency(totals.cash)} ending cash</p><p>The July–October 5 export with a $558.29 closing balance supplies that period’s totals. It matches the October 6 opening balance.</p></article>` : ""}
         ${buildMunicipalAccounting(selected)}
         ${selected.finance_audit_note ? `<article class="panel section-card" role="note"><div class="section-label">Source verification note</div><p>${escapeHtml(selected.finance_audit_note)}</p></article>` : ""}
         <section class="content-grid">
@@ -3100,7 +3102,8 @@
       const districtLabel = officeLabel(entry);
       const partyTone = partyClass(entry.party);
       const profile = entry.profile || null;
-      const statusCopy = profile
+      const totals = profile?.covered_finance_totals;
+      const statusCopy = totals ? escapeHtml(totals.period_label) : profile
         ? escapeHtml(profile.reporting_period_label || "2026 second-quarter filing")
         : entry.chamber === "municipal" ? "Finance filings not yet reviewed by RIEP" : "No public 2026 second-quarter finance profile found yet";
       return `
@@ -3119,11 +3122,11 @@
           <div class="finance-card-stats">
             <div class="finance-card-stat">
               <div class="finance-card-stat-label">${escapeHtml(profile?.receipts_label || "Raised")}</div>
-              <div class="finance-card-stat-value">${profile ? formatCurrency(profile.money_raised) : "—"}</div>
+              <div class="finance-card-stat-value">${profile ? formatCurrency(totals?.raised ?? profile.money_raised) : "—"}</div>
             </div>
             <div class="finance-card-stat">
               <div class="finance-card-stat-label">Spent</div>
-              <div class="finance-card-stat-value">${profile ? formatCurrency(profile.money_spent) : "—"}</div>
+              <div class="finance-card-stat-value">${profile ? formatCurrency(totals?.spent ?? profile.money_spent) : "—"}</div>
             </div>
             <div class="finance-card-stat">
               <div class="finance-card-stat-label">Cash on hand</div>
@@ -3635,6 +3638,24 @@
           }
           const suppliedSlugs = new Set(supplied.profiles.map(entry => entry.slug));
           data.donor_index = [...(data.donor_index || []).filter(entry => !suppliedSlugs.has(entry.slug)), ...supplied.donor_index];
+        }
+        const peguero = data.profiles.find(profile => profile.slug === "rafael-peguero");
+        if (peguero) {
+          const coveredPeriods = peguero.filing_history;
+          peguero.covered_finance_totals = {
+            period_label: "Available filings · July 1 to October 26, 2026",
+            raised: coveredPeriods.reduce((sum, period) => sum + period.money_raised, 0),
+            spent: coveredPeriods.reduce((sum, period) => sum + period.money_spent, 0),
+            cash: peguero.ending_cash
+          };
+          const archived = peguero.archived_reporting_periods.find(period => period.period_end === "2026-10-05");
+          if (archived) {
+            for (const filing of archived.original_documents) {
+              filing.label = filing.href === archived.latest_filing_href
+                ? "CF-2 used for totals · $558.29 closing balance"
+                : "Alternate CF-2 export · $876.94 closing balance";
+            }
+          }
         }
         // Ackerman: reconciled October amendment and November filing.
         const ack = data.profiles.find(p=>p.slug==="mia-a-ackerman");
