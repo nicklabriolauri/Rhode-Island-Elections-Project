@@ -3082,7 +3082,7 @@
       document.title = `${profile.candidate_name} | Campaign Finance | Rhode Island Elections Project`;
       app.innerHTML = `
         ${buildHero(selected, buildFilingControl(choices, choice, selected))}
-        ${totals ? `<article class="panel section-card"><div class="section-label">Available filing totals</div><p>${escapeHtml(totals.period_label)} · ${formatCurrency(totals.raised)} raised · ${formatCurrency(totals.spent)} spent · ${formatCurrency(totals.cash)} ending cash</p><p>The July–October 5 export with a $558.29 closing balance supplies that period’s totals. It matches the October 6 opening balance.</p></article>` : ""}
+        ${totals ? `<article class="panel section-card"><div class="section-label">Available filing totals</div><p>${escapeHtml(totals.period_label)} · ${formatCurrency(totals.raised)} raised · ${formatCurrency(totals.spent)} spent · ${formatCurrency(totals.cash)} ending cash</p><p>${escapeHtml(profile.funding_summary || "")}</p></article>` : ""}
         ${buildMunicipalAccounting(selected)}
         ${selected.finance_audit_note ? `<article class="panel section-card" role="note"><div class="section-label">Source verification note</div><p>${escapeHtml(selected.finance_audit_note)}</p></article>` : ""}
         <section class="content-grid">
@@ -3641,20 +3641,18 @@
         }
         const peguero = data.profiles.find(profile => profile.slug === "rafael-peguero");
         if (peguero) {
-          const coveredPeriods = peguero.filing_history;
-          peguero.covered_finance_totals = {
-            period_label: "Available filings · July 1 to October 26, 2026",
-            raised: coveredPeriods.reduce((sum, period) => sum + period.money_raised, 0),
-            spent: coveredPeriods.reduce((sum, period) => sum + period.money_spent, 0),
-            cash: peguero.ending_cash
-          };
-          const archived = peguero.archived_reporting_periods.find(period => period.period_end === "2026-10-05");
-          if (archived) {
-            for (const filing of archived.original_documents) {
-              filing.label = filing.href === archived.latest_filing_href
-                ? "CF-2 used for totals · $558.29 closing balance"
-                : "Alternate CF-2 export · $876.94 closing balance";
-            }
+          const update = await fetch("/data/rafael-peguero-finance-2026.json", {cache: "no-store", signal: AbortSignal.timeout(8000)})
+            .then(response => response.ok ? response.json() : null).catch(() => null);
+          if (update?.slug === peguero.slug) {
+            Object.assign(peguero, update);
+            data.donor_index = [
+              ...(data.donor_index || []).filter(donor => donor.slug !== peguero.slug),
+              ...peguero.covered_donors.map(donor => ({
+                ...donor, interest_group: "Individual", slug: peguero.slug,
+                candidate_name: peguero.candidate_name, candidate_id: peguero.candidate_id,
+                chamber: peguero.chamber, district_number: peguero.district_number, party: peguero.party
+              }))
+            ];
           }
         }
         // Ackerman: reconciled October amendment and November filing.
