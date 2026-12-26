@@ -3076,6 +3076,71 @@
       return `<article class="panel section-card"><div class="section-label">Cash and obligations</div><h3>Cash, debt and payments</h3><div class="table-scroll"><table style="width:100%;text-align:left"><tbody>${amounts.map(([label,value]) => `<tr><th scope="row">${escapeHtml(label)}</th><td>${formatCurrency(value || 0)}</td></tr>`).join("")}</tbody></table></div><p class="section-copy">Cash disbursements include ${formatCurrency(profile.campaign_expenses || 0)} in campaign expenses, ${formatCurrency(profile.aggregate_expenses || 0)} in aggregate expenses, ${formatCurrency(profile.loan_repayments || 0)} in loan repayments and ${formatCurrency(profile.ap_repayments || 0)} in accounts-payable repayments. In-kind support of ${formatCurrency(profile.in_kind_total || 0)} is separate from cash receipts.</p>${variants.length > 1 ? `<details><summary>Compare the supplied summary exports (${variants.length})</summary><p>These exports cover the same reporting period. They are not added together. No amendment order is inferred from filenames.</p><div style="overflow-x:auto"><table style="width:100%;text-align:left"><thead><tr><th>Source</th><th>Opening cash</th><th>Cash receipts</th><th>Cash disbursed</th><th>Closing cash</th><th>Individual / PAC receipts</th></tr></thead><tbody>${variants.map((v,i)=>`<tr><th scope="row"><a href="${escapeHtml(v.document)}" target="_blank" rel="noopener">${v.displayed?"Displayed summary":`Alternate export ${i}`}</a></th><td>${formatCurrency(v.beginning_cash)}</td><td>${formatCurrency(v.money_raised)}</td><td>${formatCurrency(v.money_spent)}</td><td>${formatCurrency(v.ending_cash)}</td><td>${formatCurrency(v.individual_receipts)} / ${formatCurrency(v.pac_receipts)}</td></tr>`).join("")}</tbody></table></div></details>` : ""}</article>`;
     }
 
+    const pegueroExpenseFilings = [{"title":"Q1 · January 1–March 31","url":"/data/finance-documents/9489-RICF2-233585-5a5c287b-d12d-4980-a2a8-b4f0f7c96314.pdf","rows":[{"date":"03/31/2026","kind":"Campaign Expenditure","category":"Bank Fees","amount":14.57,"purpose":"MONTH OF MARCH","payee":"ACT BLUE","page":4,"id":"233585-4-1"},{"date":"03/17/2026","kind":"Campaign Expenditure","category":"Donations (All Others)","amount":75.0,"purpose":"","payee":"DIHACRI","page":4,"id":"233585-4-2"},{"date":"03/26/2026","kind":"Campaign Expenditure","category":"Donations (Political)","amount":50.0,"purpose":"","payee":"ALBERTO RIVAS","page":4,"id":"233585-4-3"}]},{"title":"Q2 · April 1–June 30","url":"/data/finance-documents/9489-RICF2-234630-efc50513-bd2a-4438-a269-08c7c8603227.pdf","rows":[{"date":"04/29/2026","kind":"Campaign Expenditure","category":"Bank Fees","amount":6.01,"purpose":"","payee":"ACT BLUE","page":7,"id":"234630-7-1"},{"date":"06/26/2026","kind":"Campaign Expenditure","category":"Entertainment","amount":30.0,"purpose":"T-Shirt for world cup 2026","payee":"Cabe Verde Na Top","page":7,"id":"234630-7-2"},{"date":"06/04/2026","kind":"Campaign Expenditure","category":"Entertainment","amount":150.0,"purpose":"Donation","payee":"Central Falls Foundation","page":7,"id":"234630-7-3"},{"date":"06/09/2026","kind":"Campaign Expenditure","category":"Donations (All Others)","amount":105.0,"purpose":"Donation with the friend of Rafael card.","payee":"Central Falls Foundation","page":7,"id":"234630-7-4"},{"date":"05/08/2026","kind":"Campaign Expenditure","category":"Advertising","amount":39.59,"purpose":"Thank You Cards","payee":"FORMATT PRINTING","page":7,"id":"234630-7-5"},{"date":"05/13/2026","kind":"Campaign Expenditure","category":"Donations (Political)","amount":25.0,"purpose":"","payee":"Joshua Giraldo","page":8,"id":"234630-8-6"},{"date":"05/09/2026","kind":"Campaign Expenditure","category":"Office Equipment & Supplies","amount":15.6,"purpose":"postal service (Stamp)","payee":"posttal service","page":8,"id":"234630-8-7"}]},{"title":"July 1–October 5 · $558.29 export","url":"/data/finance-documents/9489-RICF2-241812-2e3f0359-3c86-4964-913a-dee84dbfbffa.pdf","rows":[{"date":"08/24/2026","kind":"Aggregate Expenditure","category":"Food, Beverages and Meals","amount":15.81,"purpose":"DR TRIP","payee":"","page":4,"id":"241812-2e-4-1"},{"date":"08/12/2026","kind":"Campaign Expenditure","category":"Travel & Lodging","amount":277.0,"purpose":"INVITATION BY THE MAYOR OF LA ROMANA DOMINICAN REPUBLIC -LODGING","payee":"AIRBNB","page":4,"id":"241812-2e-4-2"}]},{"title":"July 1–October 5 · $876.94 export","url":"/data/finance-documents/9489-RICF2-241812-a621c924-943c-4046-a63e-0f157fa49c4e.pdf","rows":[{"date":"08/28/2026","kind":"Account Payable","category":"Bank Fees","amount":0.84,"purpose":"foreign transaction fee F","payee":"bank fee","page":4,"id":"241812-a6-4-1"},{"date":"08/28/2026","kind":"Account Payable","category":"Advertising","amount":25.0,"purpose":"breakfast at the coffee chop Dom","payee":"COFFEE SHOP DOMI","page":4,"id":"241812-a6-4-2"},{"date":"08/21/2026","kind":"Campaign Expenditure","category":"Donations (Political)","amount":50.0,"purpose":"CAMPAING DONATION","payee":"ALBERTO RIVAS","page":4,"id":"241812-a6-4-3"},{"date":"08/28/2026","kind":"Campaign Expenditure","category":"Rent & Utilities","amount":58.55,"purpose":"RENT CAR","payee":"ALLIED CAR & TRUCK","page":4,"id":"241812-a6-4-4"},{"date":"08/02/2026","kind":"Campaign Expenditure","category":"Advertising","amount":0.66,"purpose":"Foreign transition Fee F","payee":"bank fee","page":4,"id":"241812-a6-4-5"},{"date":"08/14/2026","kind":"Campaign Expenditure","category":"Donations (All Others)","amount":50.0,"purpose":"COLOMBIAN AMERICAN CULTURAL SOCIETY","payee":"COLOMBIAN AMERICAN CULTURAL SOCIETY","page":5,"id":"241812-a6-5-6"},{"date":"07/09/2026","kind":"Campaign Expenditure","category":"Advertising","amount":146.86,"purpose":"HAT ADVERRTISING","payee":"FORMATT PRINT","page":5,"id":"241812-a6-5-7"},{"date":"07/18/2026","kind":"Campaign Expenditure","category":"Advertising","amount":180.0,"purpose":"SIGN","payee":"FORMATT PRINT","page":5,"id":"241812-a6-5-8"},{"date":"08/22/2026","kind":"Campaign Expenditure","category":"Travel & Lodging","amount":49.0,"purpose":"SUITCASE","payee":"JETBLUE","page":5,"id":"241812-a6-5-9"},{"date":"08/04/2026","kind":"Campaign Expenditure","category":"Advertising","amount":847.1,"purpose":"INVITACION BY THE MAYOR OF LA ROMANA DOMINICAN REPUBLIC","payee":"JETBRUE AIR LINE","page":5,"id":"241812-a6-5-10"},{"date":"07/02/2026","kind":"Campaign Expenditure","category":"Advertising","amount":100.0,"purpose":"ADVERTISING","payee":"MAURICIO RODRIGUEZ","page":6,"id":"241812-a6-6-11"},{"date":"08/24/2026","kind":"Campaign Expenditure","category":"Advertising","amount":50.17,"purpose":"PIZZA HUT LA ROMANA","payee":"PIZZA HUT","page":6,"id":"241812-a6-6-12"},{"date":"07/24/2026","kind":"Campaign Expenditure","category":"Donations (Political)","amount":50.0,"purpose":"CAMPAIGN DONATION","payee":"SABINA MATOS","page":6,"id":"241812-a6-6-13"}]},{"title":"July 1–October 5 · $851.10 export","url":"/data/finance-documents/9489-RICF2-241812-f3be334a-7f32-4e2d-8b3f-47c7fcb320c4.pdf","rows":[{"date":"08/28/2026","kind":"Account Payable","category":"Bank Fees","amount":-0.84,"purpose":"foreign transaction fee F","payee":"bank fee","page":4,"id":"241812-f3-4-1"},{"date":"08/28/2026","kind":"Account Payable","category":"Advertising","amount":-25.0,"purpose":"breakfast at the coffee chop Dom","payee":"COFFEE SHOP DOMI","page":4,"id":"241812-f3-4-2"},{"date":"08/28/2026","kind":"Aggregate Expenditure","category":"Bank Fees","amount":0.84,"purpose":"foreign transaction fee","payee":"","page":4,"id":"241812-f3-4-3"},{"date":"08/28/2026","kind":"Campaign Expenditure","category":"Food, Beverages and Meals","amount":25.0,"purpose":"breakfast at the coffee chop Dom","payee":"COFFEE SHOP DOMI","page":4,"id":"241812-f3-4-4"}]},{"title":"Pre-election · October 6–26","url":"/data/finance-documents/9489-RICF2-241813-2cb7f9a8-80eb-44e4-b56c-20c99f50b04e-2.pdf","rows":[]},{"title":"Post-election · October 27–November 30","url":"/data/finance-documents/9489-RICF2-241811-3195ed56-b458-4726-9032-1515850ea78b.pdf","rows":[{"date":"11/04/2026","kind":"Campaign Expenditure","category":"Advertising","amount":13.59,"purpose":"public work employee party dozen donut","payee":"public work party","page":4,"id":"241811-4-1"},{"date":"11/04/2026","kind":"Campaign Expenditure","category":"Advertising","amount":10.0,"purpose":"City Employee Retirement party (gift Card)","payee":"public work party","page":4,"id":"241811-4-2"},{"date":"10/28/2026","kind":"Campaign Expenditure","category":"Gifts","amount":53.58,"purpose":"City Halloween party","payee":"Walmart","page":4,"id":"241811-4-3"}]}];
+
+    function buildExpenseFlagDemo() {
+      const options = pegueroExpenseFilings.map(filing => `
+        <optgroup label="${escapeHtml(filing.title)}">
+          ${filing.rows.map(row => `<option value="${row.id}">${escapeHtml(row.date)} · ${escapeHtml(row.payee || "No payee listed")} · ${formatCurrency(row.amount)}${row.kind === "Account Payable" ? " · Payable" : ""} · p. ${row.page}</option>`).join("")}
+        </optgroup>`).filter((_, i) => pegueroExpenseFilings[i].rows.length).join("");
+      return `<article id="expense-review" class="panel section-card">
+        <div class="section-label">Peguero demo</div><h3>Flag an expense for review</h3>
+        <p>Choose an entry from any of the seven source PDFs. The list includes 28 spending entries and four payable entries or adjustments. Overlapping exports can show the same expense. The October 6–26 filing contains no populated expense entries.</p>
+        <form id="expenseReviewForm" style="display:grid;gap:12px;max-width:680px">
+          <label for="expenseReviewEntry">Filing and expense entry</label>
+          <select id="expenseReviewEntry" required style="width:100%;padding:10px;font:inherit"><option value="">Select an expense</option>${options}</select>
+          <p id="expenseReviewSource" hidden></p>
+          <label for="expenseReviewReason">Reason for flagging</label>
+          <select id="expenseReviewReason" required style="padding:10px;font:inherit"><option value="">Select a reason</option><option>Address or name issue</option><option>Possible duplicate</option><option>Unclear purpose</option><option>Possible campaign finance rule issue</option><option>Other</option></select>
+          <label for="expenseReviewNote">What should RIEP check?</label>
+          <textarea id="expenseReviewNote" required maxlength="1000" rows="3" style="width:100%;padding:10px;font:inherit"></textarea>
+          <p>Demo only. The preview stays on this page.</p>
+          <button type="submit" class="finance-card-link primary" style="width:max-content">Preview report</button>
+          <pre id="expenseReviewPreview" tabindex="0" role="status" hidden style="white-space:pre-wrap;overflow-wrap:anywhere"></pre>
+        </form></article>`;
+    }
+
+    function bindExpenseFlagDemo() {
+      const form = document.getElementById("expenseReviewForm");
+      const entry = document.getElementById("expenseReviewEntry");
+      const source = document.getElementById("expenseReviewSource");
+      const preview = document.getElementById("expenseReviewPreview");
+      const entries = new Map(pegueroExpenseFilings.flatMap(filing =>
+        filing.rows.map(row => [row.id, {filing, row}])
+      ));
+      form.addEventListener("input", () => { preview.hidden = true; });
+      entry.addEventListener("change", () => {
+        source.replaceChildren();
+        const selected = entries.get(entry.value);
+        source.hidden = !selected;
+        if (!selected) return;
+        const {filing, row} = selected;
+        const link = document.createElement("a");
+        link.href = filing.url + "#page=" + row.page;
+        link.target = "_blank";
+        link.rel = "noopener";
+        link.textContent = "Open source PDF, page " + row.page;
+        source.append((row.purpose ? row.purpose + " · " : "") + row.category + " · ", link);
+      });
+      form.addEventListener("submit", event => {
+        event.preventDefault();
+        const selected = entries.get(entry.value);
+        if (!selected) return;
+        const {filing, row} = selected;
+        preview.textContent = [
+          "Rafael Peguero · Committee 9489", filing.title,
+          [row.date, row.payee || "No payee listed", formatCurrency(row.amount), row.kind, row.category].join(" · "),
+          "Purpose as filed: " + (row.purpose || "Blank"),
+          "Row reference: " + row.id,
+          "Source: " + new URL(filing.url + "#page=" + row.page, location.origin).href,
+          "Reason: " + document.getElementById("expenseReviewReason").value,
+          "Question: " + document.getElementById("expenseReviewNote").value.trim()
+        ].join("\n");
+        preview.hidden = false;
+        preview.focus();
+      });
+    }
+
     function renderProfile(profile, data, requestedPeriod) {
       const app = document.getElementById("financeApp");
       const choices = filingChoices(profile);
@@ -3093,7 +3158,9 @@
           <div class="stack">${buildPacTopicPanel(selected)}${buildDonorHighlights(selected)}</div>
           <div class="stack">${buildSpendingHighlights(selected)}${buildHistory(selected)}${buildVerification(selected)}</div>
         </section>${buildTransactions(selected)}
+        ${profile.slug === "rafael-peguero" ? buildExpenseFlagDemo() : ""}
       `;
+      if (profile.slug === "rafael-peguero") bindExpenseFlagDemo();
       document.getElementById("financeFilingSelect").addEventListener("change", event => {
         const url = new URL(window.location.href);
         url.searchParams.set("period", event.target.value);
