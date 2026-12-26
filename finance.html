@@ -3094,10 +3094,15 @@
           <select id="expenseReviewReason" required style="padding:10px;font:inherit"><option value="">Select a reason</option><option>Address or name issue</option><option>Possible duplicate</option><option>Unclear purpose</option><option>Possible campaign finance rule issue</option><option>Other</option></select>
           <label for="expenseReviewNote">What should RIEP check?</label>
           <textarea id="expenseReviewNote" required maxlength="1000" rows="3" style="width:100%;padding:10px;font:inherit"></textarea>
-          <p>Review the draft, then open it in your email app to send it privately to RIEP.</p>
+          <p>Preview your report before sending it privately to RIEP.</p>
           <button type="submit" class="finance-card-link primary" style="width:max-content">Preview report</button>
           <pre id="expenseReviewPreview" tabindex="0" role="status" hidden style="white-space:pre-wrap;overflow-wrap:anywhere"></pre>
-        <a id="expenseReviewEmail" class="finance-card-link primary" hidden style="width:max-content;display:none">Open email draft</a>
+        <label for="expenseReviewReply">Email for follow-up (optional)</label>
+          <input id="expenseReviewReply" type="email" autocomplete="email" style="width:100%;padding:10px;font:inherit">
+          <div id="expenseReviewActions" hidden>
+            <button type="button" class="finance-card-link primary" id="expenseReviewSend">Submit to RIEP</button>
+          </div>
+          <p id="expenseReviewStatus" role="status"></p>
         </form></article>`;
     }
 
@@ -3106,15 +3111,17 @@
       const entry = document.getElementById("expenseReviewEntry");
       const source = document.getElementById("expenseReviewSource");
       const preview = document.getElementById("expenseReviewPreview");
-      const email = document.getElementById("expenseReviewEmail");
+      const reply = document.getElementById("expenseReviewReply");
+      const actions = document.getElementById("expenseReviewActions");
+      const send = document.getElementById("expenseReviewSend");
+      const status = document.getElementById("expenseReviewStatus");
       const entries = new Map(pegueroExpenseFilings.flatMap(filing =>
         filing.rows.map(row => [row.id, {filing, row}])
       ));
       form.addEventListener("input", () => {
         preview.hidden = true;
-        email.hidden = true;
-        email.style.display = "none";
-        email.removeAttribute("href");
+        actions.hidden = true;
+        status.textContent = "";
       });
       entry.addEventListener("change", () => {
         source.replaceChildren();
@@ -3132,7 +3139,12 @@
       form.addEventListener("submit", event => {
         event.preventDefault();
         const selected = entries.get(entry.value);
+        const note = document.getElementById("expenseReviewNote").value.trim();
         if (!selected) return;
+        if (!note) {
+          status.textContent = "Add a note about what RIEP should check.";
+          return;
+        }
         const {filing, row} = selected;
         preview.textContent = [
           "Rafael Peguero · Committee 9489", filing.title,
@@ -3141,15 +3153,46 @@
           "Row reference: " + row.id,
           "Source: " + new URL(filing.url + "#page=" + row.page, location.origin).href,
           "Reason: " + document.getElementById("expenseReviewReason").value,
-          "Question: " + document.getElementById("expenseReviewNote").value.trim()
+          "Question: " + note
         ].join("\n");
-        const subject = "RIEP expense review · Rafael Peguero";
-        const draft = new URLSearchParams({subject, body: preview.textContent});
-        email.href = "mailto:nicholas.labriola@uri.edu?" + draft.toString().replaceAll("+", "%20");
         preview.hidden = false;
-        email.hidden = false;
-        email.style.removeProperty("display");
+        actions.hidden = false;
         preview.focus();
+      });
+      send.addEventListener("click", async () => {
+        if (actions.hidden || send.disabled || !form.reportValidity()) return;
+        const {filing, row} = entries.get(entry.value);
+        const body = new FormData();
+        body.set("_subject", "RIEP expense review · Rafael Peguero");
+        body.set("committee", "Rafael Peguero · 9489");
+        body.set("filing", filing.title);
+        body.set("row_reference", row.id);
+        body.set("source", new URL(filing.url + "#page=" + row.page, location.origin).href);
+        body.set("reason", document.getElementById("expenseReviewReason").value);
+        body.set("report", preview.textContent);
+        if (reply.value.trim()) body.set("email", reply.value.trim());
+
+        const controls = [...form.querySelectorAll("input, select, textarea, button")];
+        controls.forEach(control => { control.disabled = true; });
+        status.textContent = "Sending your report…";
+        try {
+          const response = await fetch("https://formspree.io/f/mqpbwgbp", {
+            method: "POST",
+            headers: {Accept: "application/json"},
+            body
+          });
+          if (!response.ok) throw new Error("Report submission failed");
+          form.reset();
+          source.replaceChildren();
+          source.hidden = true;
+          preview.hidden = true;
+          actions.hidden = true;
+          status.textContent = "Report sent to RIEP. Thank you.";
+        } catch {
+          status.textContent = "RIEP could not confirm submission. Your report is still here. Please try again.";
+        } finally {
+          controls.forEach(control => { control.disabled = false; });
+        }
       });
     }
 
