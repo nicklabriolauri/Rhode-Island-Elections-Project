@@ -22,8 +22,16 @@ urls.append('/candidate-profiles.html')
 urls.extend('/' + p['path'] for p in profiles())
 municipal_finance=json.loads((ROOT/'data/municipal_campaign_finance_2026.json').read_text())
 central_falls_finance={p['slug']:p['finance_url'] for p in municipal_finance['profiles'] if p['municipality']=='Central Falls'}
-urls.extend(central_falls_finance.get(p.stem, '/' + p.relative_to(ROOT).as_posix())
-            for p in sorted((ROOT/'finance-candidates').glob('*.html')))
+for page in sorted((ROOT/'finance-candidates').glob('*.html')):
+    if page.stem in central_falls_finance:
+        urls.append(central_falls_finance[page.stem])
+        continue
+    head = page.read_text(encoding='utf-8').split('</head>', 1)[0]
+    if re.search(r'<meta\b[^>]*http-equiv\s*=\s*["\']refresh["\']', head, re.I):
+        continue
+    if re.search(r'<meta\b[^>]*content\s*=\s*["\'][^"\']*\bnoindex\b', head, re.I):
+        continue
+    urls.append('/' + page.relative_to(ROOT).as_posix())
 urls.extend(['/central-falls.html', '/central-falls-map.html', '/woonsocket.html', '/woonsocket-mayor.html', '/woonsocket-mayor-map.html'])
 seen=[]
 for u in urls:
