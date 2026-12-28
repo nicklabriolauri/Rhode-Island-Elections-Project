@@ -3071,8 +3071,12 @@
       const choices = snapshots.map((snapshot, index) => {
         const period = snapshot.reporting_period_label || snapshot.report_label || "Reporting period";
         const q2 = /April 1, 2026 to June 30, 2026|4\/1\/2026.*6\/30\/2026|^Q2 2026$|second.quarter/i.test(period);
-        const label = snapshot.report_label === "Q1 2026" ? "Q1 2026" : q2 ? "Q2 2026" : /28.days.before/i.test(snapshot.report_label || "")
-          ? "28 days before election · 2026" : /8.days.before/i.test(snapshot.report_label || "") ? "8 days before election · 2026" : period;
+        const report = snapshot.report_label || "";
+        const label = /primary/i.test(report) ? report
+          : report === "Q1 2026" ? "Q1 2026"
+          : q2 ? "Q2 2026"
+          : /28.days.before/i.test(report) ? "28 days before election · 2026"
+          : /8.days.before/i.test(report) ? "8 days before election · 2026" : period;
         return {key: index === 0 ? "latest" : snapshot.report_label === "Q1 2026" && profile.slug === "mia-a-ackerman" ? "q1-2026" : `archive-${(profile.archived_reporting_periods || []).length - index - Number(profile.slug === "mia-a-ackerman")}`, label, snapshot};
       });
       if (!member?.filings?.length) return choices;
@@ -3192,7 +3196,7 @@
           ${filing.documents.length ? `<ul>${filing.documents.map(doc => `<li><a href="${escapeHtml(doc.local_url || doc.url)}" target="_blank" rel="noopener">Open source PDF${doc.version ? ` · ${escapeHtml(doc.version)}` : ""}</a>${doc.filed ? ` · ${escapeHtml(doc.filed)}` : ""}</li>`).join("")}</ul>` :
             `<p>${filing.source ? `<a href="${escapeHtml(filing.source)}">Open the Board filing record</a> · ` : ""}${escapeHtml(filing.status ? filing.status + " · " : "")}PDF unavailable in the public listing.</p>`}
         </div>`).join("")}
-        <p><a href="${escapeHtml(index.source)}">Search the Board of Elections portal</a></p>
+        <p><a href="${escapeHtml(index?.source || "https://ricampaignfinance.com/RIPublic/Filings.aspx")}">Search the Board of Elections portal</a></p>
       </article>`;
     }
 
@@ -3233,7 +3237,7 @@
 
     function renderProfile(profile, data, requestedPeriod) {
       const app = document.getElementById("financeApp");
-      const member = data.legislativeFilings?.members.find(item => item.slug === profile.slug);
+      const member = data.legislativeFilings?.members.find(item => item.slug === profile.slug) || data.primaryCandidate?.member;
       const choices = filingChoices(profile, member);
       const requested = requestedPeriod || new URLSearchParams(window.location.search).get("period");
       const choice = choices.find(item => item.key === requested ||
@@ -3269,7 +3273,7 @@
           <div class="stack">${buildPacTopicPanel(selected)}${buildDonorHighlights(selected)}</div>
           <div class="stack">${buildSpendingHighlights(selected)}${buildHistory(selected)}${buildVerification(selected)}${buildSelectedSource(choice.filing)}</div>
         </section>${transactions}
-        ${buildLegislativePortfolio(data.legislativeFilings?.members.find(member => member.slug === profile.slug), data.legislativeFilings)}
+        ${buildLegislativePortfolio(member, data.legislativeFilings)}
         ${reviewEntries.size ? window.riepExpenseReview.build(profile, reviewEntries, escapeHtml, formatCurrency) : ""}
       `;
       if (reviewEntries.size) window.riepExpenseReview.bind(profile, reviewEntries, formatCurrency);
@@ -3899,6 +3903,17 @@
         const profile = requestedMember?.slug
           ? data.profiles.find(item => item.slug === requestedMember.slug)
           : getRequestedProfile(data.profiles || []);
+        if (["gena-felix", "timothy-howe", "mark-a-theroux"].includes(profile?.slug)) {
+          const candidates = await fetch(withAssetVersion("/data/legislative-primary-candidate-filings-2026.json"), {signal: AbortSignal.timeout(6000)})
+            .then(response => response.ok ? response.json() : null)
+            .catch(() => null);
+          data.primaryCandidate = candidates?.[profile.slug];
+          if (data.primaryCandidate) {
+            const {candidate_name, chamber, district_number, office_sought, slug, party} = profile;
+            profile.additional_filing_snapshots = Object.fromEntries(data.primaryCandidate.reports.map(report =>
+              [report.reporting_period_end, {candidate_name, chamber, district_number, office_sought, slug, party, ...report}]));
+          }
+        }
         if (profile?.slug === "virginia-susan-sosnowski") {
           const reports = await fetch(withAssetVersion("/data/sosnowski-2026-filing-details.json"), {signal: AbortSignal.timeout(6000)})
             .then(response => response.ok ? response.json() : null)
