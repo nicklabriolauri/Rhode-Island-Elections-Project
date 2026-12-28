@@ -2306,12 +2306,12 @@
     function normalizeBucketClass(bucket) {
       const raw = String(bucket?.class_name || "").trim().toLowerCase();
       if (!raw) return "default";
-      if (raw === "individuals" || raw === "itemized-individual-donors") return "individuals";
+      if (raw === "individual" || raw === "individuals" || raw === "itemized-individual-donors") return "individuals";
       if (raw === "aggregate" || raw === "small-dollar-aggregate-online-receipts") return "aggregate";
-      if (raw === "pacs" || raw === "pac-contributions") return "pacs";
+      if (raw === "pac" || raw === "pacs" || raw === "pac-contributions") return "pacs";
       if (raw === "refunds" || raw === "refunds-rebates" || raw === "refund/rebate") return "refunds";
       if (raw === "other" || raw === "other-reported-sources" || raw === "candidate-loan") return "default";
-      return raw;
+      return "default";
     }
 
     function getBucketMeta(bucket) {
@@ -2993,10 +2993,22 @@
       });
     }
 
+    const pacTopicRules = [["Gun Rights", ["second amendment", "gun owners", "rifle", "firearms"]], ["Public Safety", ["firefighter", "fire fighters", "fire fighters association", "police", "correctional", "law enforcement", "sheriff", "fop"]], ["Health Care", ["health", "hospital", "nurse", "nursing", "medical", "physician", "dental", "dentist", "optometric", "carepac", "blue cross", "pharmacy"]], ["Education", ["education", "teacher", "teachers", "nea", "school", "university", "college", "faculty"]], ["Labor / Unions", ["union", "afl-cio", "afscme", "ibew", "laborer", "laborers", "teamster", "plumber", "pipefitter", "operating engineer", "cope", "workers", "building trades"]], ["Hospitality / Tourism", ["hospitality", "hotel", "restaurant", "tourism", "lodging"]], ["Construction / Trades", ["construction", "contractor", "contractors", "builders", "building industry"]], ["Housing / Real Estate", ["realtor", "real estate", "housing", "property owners"]], ["Energy / Utilities", ["energy", "utility", "utilities", "electric", "gas association", "renewable"]], ["Finance / Insurance", ["bank", "bankers", "insurance", "credit union", "financial services"]], ["Transportation", ["transit", "transportation", "truck", "railroad", "airline"]], ["Environment / Conservation", ["environment", "environmental", "conservation", "clean water", "land trust", "climate"]], ["Reproductive Rights / Women", ["planned parenthood", "reproductive", "women", "womxn"]], ["Business / Industry", ["business", "chamber", "manufactur", "industry", "industries", "commerce"]], ["Legal / Professional", ["bar association", "attorney", "lawyers", "legal"]], ["Political Party / Leadership", ["senate leadership", "democratic committee", "republican committee", "dem committee", "gop", "party committee", "ward committee", "city committee"]], ["Advocacy / Civic", ["civic", "advocacy", "good government", "community action"]], ["Legal / Professional", ["pannone lopes devereaux"]], ["Labor / Unions", ["ifpte", "nage/ibpo"]]] ;
+    function classifyPacTopic(donor) {
+      if (donor.interest_group && donor.interest_group !== "Other / Unclassified") return donor.interest_group;
+      const name = donor.donor.toLowerCase();
+      return pacTopicRules.find(([, keywords]) => keywords.some(keyword => name.includes(keyword)))?.[0]
+        || (/political party/i.test(donor.type) ? "Political Party / Leadership" : "Other / Unclassified");
+    }
+
     function buildPacTopicPanel(profile) {
-      const pacs = (profile.top_donors || []).filter(donor =>
-        /(pac|committee|party|organization)/i.test(String(donor.type || ""))
-      );
+      const known = new Map((profile.top_donors || []).filter(donor => donor.donor)
+        .map(donor => [donor.donor.trim().toLowerCase(), donor.interest_group]));
+      const transactions = profile.receipt_transactions || [];
+      const pacs = (transactions.length ? transactions : profile.top_donors || []).filter(donor =>
+        donor.donor?.trim() && !/aggregate/i.test(donor.type || "") &&
+        /(pac|committee|party|organization)/i.test(donor.type || "")
+      ).map(donor => ({...donor, interest_group: donor.interest_group || known.get(donor.donor.trim().toLowerCase())}));
 
       if (!pacs.length) {
         return `
@@ -3012,13 +3024,13 @@
 
       const grouped = new Map();
       for (const donor of pacs) {
-        const topic = donor.interest_group || "Other / Unclassified";
+        const topic = classifyPacTopic(donor);
         if (!grouped.has(topic)) {
           grouped.set(topic, { topic, amount: 0, donors: [] });
         }
         const item = grouped.get(topic);
         item.amount += Number(donor.amount || 0);
-        item.donors.push(donor.donor);
+        if (!item.donors.includes(donor.donor)) item.donors.push(donor.donor);
       }
 
       const items = [...grouped.values()].sort((a, b) => b.amount - a.amount);
@@ -3028,15 +3040,14 @@
           <div class="section-label">PAC donor topics</div>
           <h3>What kinds of PACs are supporting this candidate?</h3>
           <p class="section-copy">
-            These topic labels describe only the named PACs and committees visible in the current donor list.
-            They do not infer issue positions for individual donors.
+            Named PAC and committee contributions for this filing, grouped by the organizations’ reported names.
           </p>
           <div class="pac-topic-grid">
             ${items.map(item => `
               <div class="pac-topic-row">
                 <div>
                   <div class="pac-topic-name">${escapeHtml(item.topic)}</div>
-                  <div class="pac-topic-detail">${escapeHtml(item.donors.join(", "))}</div>
+                  <details class="pac-topic-detail"><summary>${item.donors.length} named ${item.donors.length === 1 ? "donor" : "donors"}</summary><ul>${item.donors.map(name => `<li>${escapeHtml(name)}</li>`).join("")}</ul></details>
                 </div>
                 <div class="pac-topic-amount">${formatCurrency(item.amount)}</div>
               </div>
@@ -3840,17 +3851,19 @@
           || (new URLSearchParams(location.search).get("portfolio") === "house-35"
             ? data.profiles.find(profile => profile.slug === "kathleen-a-fogarty") : null);
         if (fogarty?.slug === "kathleen-a-fogarty") {
-          const quarters = await fetch(withAssetVersion("/data/fogarty-2026-quarterly-details.json"), {signal: AbortSignal.timeout(6000)})
+          const quarters = await fetch("/data/fogarty-2026-quarterly-details.json?v=2", {signal: AbortSignal.timeout(6000)})
             .then(response => response.ok ? response.json() : null)
             .catch(() => null);
           if (quarters) {
             const {candidate_name, chamber, district_number, office_sought, slug, party} = fogarty;
             fogarty.additional_filing_snapshots = {
-              "2026-03-31": {candidate_name, chamber, district_number, office_sought, slug, party, ...quarters.q1}
+              "2026-03-31": {candidate_name, chamber, district_number, office_sought, slug, party, ...quarters.q1},
+              "2026-10-26": {candidate_name, chamber, district_number, office_sought, slug, party, ...quarters.pre7}
             };
             const second = fogarty.archived_reporting_periods?.find(period =>
               period.reporting_period_end === "2026-06-30" || period.reporting_period_label === "6/30/2026");
             if (second) Object.assign(second, quarters.q2);
+            if (fogarty.reporting_period_end === "2026-10-05" && quarters.pre28) Object.assign(fogarty, quarters.pre28);
             fogarty.filing_history = [{...quarters.q1, label: "Q1 2026"}, ...(fogarty.filing_history || [])];
           }
         }
