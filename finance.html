@@ -3905,11 +3905,15 @@
           }
         }
         if (profile && data.legislativeFilings?.members.some(member => member.slug === profile.slug)) {
-          const postElection = await fetch(withAssetVersion("/data/legislative-post-election-details-2026.json"), {signal: AbortSignal.timeout(6000)})
+          const filingDetails = await Promise.all([
+            "/data/legislative-post-election-details-2026.json",
+            "/data/legislative-7-day-before-details-2026.json"
+          ].map(path => fetch(withAssetVersion(path), {signal: AbortSignal.timeout(6000)})
             .then(response => response.ok ? response.json() : null)
-            .catch(() => null);
-          const report = postElection?.[profile.slug];
-          if (report) {
+            .catch(() => null)));
+          for (const details of filingDetails) {
+            const report = details?.[profile.slug];
+            if (!report) continue;
             const {candidate_name, chamber, district_number, office_sought, slug, party} = profile;
             profile.additional_filing_snapshots = {
               ...profile.additional_filing_snapshots,
