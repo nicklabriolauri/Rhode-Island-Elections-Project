@@ -2377,7 +2377,8 @@
       const total = buckets.reduce((sum, bucket) => sum + Number(bucket.amount || 0), 0) || 1;
       const strongestBucket = buckets.filter(bucket => Number(bucket.amount || 0) > 0).sort((a, b) => (b.amount || 0) - (a.amount || 0))[0];
       const unnamedBucket = buckets.find(bucket => normalizeBucketClass(bucket) === "aggregate");
-      const quarterRead = (profile.receipt_summary_adjustments || []).length
+      const quarterRead = profile.awaiting_summary ? "Totals and itemized transactions are awaiting transcription."
+        : (profile.receipt_summary_adjustments || []).length
         ? "This filing reports a net reduction in receipts alongside campaign spending."
         : Number(profile.net_change || 0) === 0
         ? "This filing reports no net change in cash."
@@ -2439,6 +2440,13 @@
     }
 
     function buildHeroStats(profile) {
+      if (profile.awaiting_summary) {
+        const metrics = [["raised", "Raised this period"], ["spent", "Spent this period"], ["cash", "Cash on hand"], ["change", "Net change"]];
+        return `<div class="hero-stats">${metrics.map(([style, label]) => `<article class="hero-stat-card ${style}">
+          <div class="hero-stat-label">${label}</div><div class="hero-stat-value" aria-label="Unavailable">—</div>
+          <div class="hero-stat-detail">Awaiting transcription</div>
+        </article>`).join("")}</div>`;
+      }
       return `
         <div class="hero-stats">
           <a class="hero-stat-card jump-card raised" href="#top-donors">
@@ -2476,6 +2484,11 @@
     }
 
     function buildHeroFundingMix(profile) {
+      if (profile.awaiting_summary) return `<div class="hero-mix">
+        <div class="section-label">Funding mix</div>
+        <div class="hero-mix-title">Where the money came from</div>
+        <p class="hero-mix-copy">Funding sources are awaiting transcription for this period.</p>
+      </div>`;
       const buckets = profile.source_buckets || [];
       if (buckets.some(bucket => Number(bucket.amount || 0) < 0)) return buildReceiptAdjustments(profile);
       if (!buckets.length) return "";
@@ -2781,6 +2794,7 @@
     }
 
     function buildVerification(profile) {
+      if (profile.awaiting_summary) return "";
       const documents = profile.original_documents || [];
       if (!documents.length && profile.source_search_url) return `
         <article class="panel section-card">
@@ -3163,10 +3177,12 @@
     function buildSelectedSource(filing) {
       if (!filing) return "";
       return `<article class="panel section-card">
-        <h3>Selected filing documents</h3>
-        <p>${escapeHtml(filing.label)} · ${escapeHtml(filing.start)} to ${escapeHtml(filing.end)}</p>
-        ${filing.documents.length ? `<ul>${filing.documents.map(doc => `<li><a href="${escapeHtml(doc.local_url || doc.url)}" target="_blank" rel="noopener">Open source PDF · ${escapeHtml(doc.version || "Original")}</a>${doc.filed ? ` · ${escapeHtml(doc.filed)}` : ""}</li>`).join("")}</ul>` :
-          "<p>A PDF is unavailable in the Board’s public listing for this period.</p>"}
+        <div class="section-label">Original filing documents</div>
+        <h3>Open the source filings yourself.</h3>
+        ${filing.documents.length ? `<div class="verification-list">${filing.documents.map(doc => `<div class="verification-item">
+          <div class="verification-copy"><strong>${escapeHtml(doc.version || "Original filing")}</strong><span>${escapeHtml(doc.filed || filing.label)}</span></div>
+          <a class="verification-link" href="${escapeHtml(doc.local_url || doc.url)}" target="_blank" rel="noopener">Open this filing (PDF) ↗</a>
+        </div>`).join("")}</div>` : "<p>A PDF is unavailable in the Board’s public listing for this period.</p>"}
         ${filing.source ? `<p><a href="${escapeHtml(filing.source)}">View the Board’s filing record</a></p>` : ""}
       </article>`;
     }
@@ -3186,41 +3202,36 @@
       const choices = filingChoices(profile, member);
       const requested = requestedPeriod || new URLSearchParams(window.location.search).get("period");
       const choice = choices.find(item => item.key === requested)
-        || choices.find(item => item.filing?.documents.length)
         || choices.find(item => item.key === "latest");
-      if (!choice.snapshot) {
-        const period = {reporting_period_label: `${choice.filing.start} to ${choice.filing.end}`};
-        document.title = `${profile.candidate_name} | Campaign Finance | Rhode Island Elections Project`;
-        app.innerHTML = `
-          <section class="hero">
-            <div class="panel hero-story"><h2>${escapeHtml(profile.candidate_name)}</h2>
-              <p>${escapeHtml(officeLabel(profile))}</p>
-              <p>RIEP has yet to transcribe totals and itemized transactions for this period.</p>
-            </div>
-            <aside class="panel hero-side">${buildFilingControl(choices, choice, period)}</aside>
-          </section>
-          ${buildSelectedSource(choice.filing)}
-          ${buildLegislativePortfolio(member, data.legislativeFilings)}
-        `;
-        bindFilingControl(profile, data);
-        return;
-      }
-      const selected = filingView(choice, profile);
+      const dateLabel = date => new Intl.DateTimeFormat("en-US", {dateStyle: "long", timeZone: "UTC"})
+        .format(new Date(date + "T00:00:00Z"));
+      const selected = choice.snapshot ? filingView(choice, profile) : {
+        candidate_name: profile.candidate_name,
+        chamber: profile.chamber,
+        district_number: profile.district_number,
+        office_sought: profile.office_sought,
+        party: profile.party,
+        report_label: choice.label,
+        reporting_period_label: `${dateLabel(choice.filing.start)} to ${dateLabel(choice.filing.end)}`,
+        source_search_url: choice.filing.source || data.legislativeFilings.source,
+        latest_filing_href: choice.filing.documents[0]?.local_url || choice.filing.documents[0]?.url,
+        summary_intro: "Campaign finance for the selected reporting period.",
+        awaiting_summary: true
+      };
       const reviewEntries = new Map(profile.slug === "rafael-peguero"
         ? pegueroExpenseFilings.flatMap(filing => filing.rows.map(row => [row.id, {filing, row}]))
         : []);
       const transactions = buildTransactions(selected, reviewEntries);
-      const totals = profile.covered_finance_totals;
+      const totals = selected.awaiting_summary ? null : profile.covered_finance_totals;
       document.title = `${profile.candidate_name} | Campaign Finance | Rhode Island Elections Project`;
       app.innerHTML = `
         ${buildHero(selected, buildFilingControl(choices, choice, selected))}
         ${totals ? `<article class="panel section-card"><div class="section-label">Available filing totals</div><p>${escapeHtml(totals.period_label)} · ${formatCurrency(totals.raised)} raised · ${formatCurrency(totals.spent)} spent · ${formatCurrency(totals.cash)} ending cash</p><p>${escapeHtml(profile.funding_summary || "")}</p><p>${escapeHtml(profile.filing_coverage_note || "")}</p></article>` : ""}
-        ${buildSelectedSource(choice.filing)}
         ${buildMunicipalAccounting(selected)}
         ${selected.finance_audit_note ? `<article class="panel section-card" role="note"><div class="section-label">Source verification note</div><p>${escapeHtml(selected.finance_audit_note)}</p></article>` : ""}
         <section class="content-grid">
           <div class="stack">${buildPacTopicPanel(selected)}${buildDonorHighlights(selected)}</div>
-          <div class="stack">${buildSpendingHighlights(selected)}${buildHistory(selected)}${buildVerification(selected)}</div>
+          <div class="stack">${buildSpendingHighlights(selected)}${buildHistory(selected)}${buildVerification(selected)}${buildSelectedSource(choice.filing)}</div>
         </section>${transactions}
         ${buildLegislativePortfolio(data.legislativeFilings?.members.find(member => member.slug === profile.slug), data.legislativeFilings)}
         ${reviewEntries.size ? window.riepExpenseReview.build(profile, reviewEntries, escapeHtml, formatCurrency) : ""}
