@@ -3079,9 +3079,12 @@
             [shortEnd[3], shortEnd[1].padStart(2, "0"), shortEnd[2].padStart(2, "0")].join("-"));
           return end === filing.end && (!snapshot.reporting_period_start || snapshot.reporting_period_start === filing.start);
         });
-        if (matching) Object.assign(matching, {filing, label});
-        else choices.push({key: `filing-${filing.start}-${filing.end}`, label, filing,
-          snapshot: profile.additional_filing_snapshots?.[filing.end]});
+        const supplement = profile.additional_filing_snapshots?.[filing.end];
+        if (matching) {
+          Object.assign(matching, {filing, label});
+        } else {
+          choices.push({key: `filing-${filing.start}-${filing.end}`, label, filing, snapshot: supplement});
+        }
       }
       return choices.sort((a, b) => (b.filing?.end || b.snapshot?.reporting_period_end || "")
         .localeCompare(a.filing?.end || a.snapshot?.reporting_period_end || ""));
@@ -3875,6 +3878,32 @@
         const profile = requestedMember?.slug
           ? data.profiles.find(item => item.slug === requestedMember.slug)
           : getRequestedProfile(data.profiles || []);
+        if (profile && data.legislativeFilings?.members.some(member => member.slug === profile.slug)) {
+          const postElection = await fetch(withAssetVersion("/data/legislative-post-election-details-2026.json"), {signal: AbortSignal.timeout(6000)})
+            .then(response => response.ok ? response.json() : null)
+            .catch(() => null);
+          const report = postElection?.[profile.slug];
+          if (report) {
+            const {candidate_name, chamber, district_number, office_sought, slug, party} = profile;
+            profile.additional_filing_snapshots = {
+              ...profile.additional_filing_snapshots,
+              [report.reporting_period_end]: {candidate_name, chamber, district_number, office_sought, slug, party, ...report}
+            };
+            const existing = [profile, ...(profile.archived_reporting_periods || [])].find(period =>
+              period.reporting_period_start === report.reporting_period_start && period.reporting_period_end === report.reporting_period_end);
+            if (existing && existing.money_raised === report.money_raised && existing.money_spent === report.money_spent &&
+                existing.ending_cash === report.ending_cash) {
+              if (!existing.receipt_transactions?.length && report.receipt_transactions?.length) {
+                existing.receipt_transactions = report.receipt_transactions;
+                existing.top_donors = report.top_donors;
+              }
+              if (!existing.expenditure_transactions?.length && report.expenditure_transactions?.length) {
+                existing.expenditure_transactions = report.expenditure_transactions;
+                existing.spending_categories = report.spending_categories;
+              }
+            }
+          }
+        }
         if (profile) {
           if (profile.municipality === "Central Falls") {
             const canonical = document.querySelector('link[rel="canonical"]');
