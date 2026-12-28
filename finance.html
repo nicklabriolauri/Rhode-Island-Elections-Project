@@ -3113,15 +3113,16 @@
     function buildLegislativePortfolio(member, index) {
       if (!member) return "";
       const filings = member.filings || [];
-      const status = member.lookup_status === "checked" ? "" :
-        '<p>The Board portal could not be verified for this committee. Any previously verified reports are shown below.</p>';
+      const status = member.lookup_status === "checked"
+        ? (filings.length ? "" : "<p>The Board listing returned no dated reports from 2026 onward for this committee.</p>")
+        : "<p>RIEP could not verify this committee’s current listing. Any previously verified reports appear below.</p>";
       return `<article class="panel section-card" id="legislative-filings">
-        <h3>2026 filing portfolio</h3>
+        <h3>Legislative filing portfolio</h3>
         ${member.committee_id ? `<p>Board of Elections committee ${escapeHtml(member.committee_id)}</p>` : ""}
         ${status}
         ${filings.map(filing => `<div class="section-copy">
           <strong>${escapeHtml(filing.label)}</strong> · ${escapeHtml(filing.start)} to ${escapeHtml(filing.end)}
-          ${filing.documents.length ? `<ul>${filing.documents.map(doc => `<li><a href="${escapeHtml(doc.url)}" target="_blank" rel="noopener">Open source PDF${doc.version ? ` · ${escapeHtml(doc.version)}` : ""}</a>${doc.filed ? ` · ${escapeHtml(doc.filed)}` : ""}</li>`).join("")}</ul>` :
+          ${filing.documents.length ? `<ul>${filing.documents.map(doc => `<li><a href="${escapeHtml(doc.local_url || doc.url)}" target="_blank" rel="noopener">Open source PDF${doc.version ? ` · ${escapeHtml(doc.version)}` : ""}</a>${doc.filed ? ` · ${escapeHtml(doc.filed)}` : ""}</li>`).join("")}</ul>` :
             `<p>${filing.source ? `<a href="${escapeHtml(filing.source)}">Open the Board filing record</a> · ` : ""}${escapeHtml(filing.status ? filing.status + " · " : "")}PDF unavailable in the public listing.</p>`}
         </div>`).join("")}
         <p><a href="${escapeHtml(index.source)}">Search the Board of Elections portal</a></p>
@@ -3131,8 +3132,8 @@
     function buildLegislativeIndex(index) {
       if (!index?.members?.length) return "";
       return `<details class="panel section-card" id="legislative-portfolios">
-        <summary>2026 legislative filing portfolios</summary>
-        <p>${escapeHtml(index.roster)}</p>
+        <summary>Legislative filing portfolios</summary>
+        <p>${escapeHtml(index.roster)}. <a href="/data/legislative-filings-2026.json" download>Download the filing index (JSON)</a>.</p>
         <ul>${index.members.map(member => {
           const seat = `${member.chamber}-${member.district}`;
           const office = member.chamber === "senate" ? "Senate" : "House";

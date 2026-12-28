@@ -18,9 +18,26 @@ OUTPUT = DATA / "legislative-filings-2026.json"
 NAME_SUFFIXES = {"jr", "sr", "ii", "iii", "iv"}
 
 
-def tokens(name):
-    return re.findall(r"[a-z0-9]+", unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode().lower())
+# Public portal spellings verified for these seats against the committee listing.
+PORTAL_NAMES = {
+    "Gregory Costantino": "Gregory J Costantino",
+    "Joshua J. Giraldo": "Joshua J.D. Giraldo",
+    "Susan Ann Donovan": "Susan R Donovan",
+    "Virginia Susan Sosnowski": "V Susan Sosnowski",
+}
+PORTAL_SURNAMES = {
+    "Mary Ann Shallcross Smith": "Shallcross",
+    "Jessica de la Cruz": "de la Cruz",
+}
 
+
+def ascii_name(name):
+    name = name.replace("’", "'")
+    return unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode()
+
+
+def tokens(name):
+    return re.findall(r"[a-z0-9]+", ascii_name(name).lower())
 
 def name_key(name):
     return "".join(tokens(name))
@@ -77,13 +94,21 @@ def committee(member):
     with TemporaryDirectory() as temp:
         cookies = Path(temp) / "cookies"
         page = fetch(PORTAL, cookies)
-        parts = identity_parts(member["name"])
-        results = post(page, cookies, txtOrgLastName=parts[-1], lstDisplayResults="50",
-                       lnkSubSearchOrg="Search")
-        links = results.xpath("//a[starts-with(@id,'dgdOrgSearchResults') and contains(@id,'lnkOrgID')]")
-        matches = [link for link in links if name_key(link.text_content()) == name_key(member["name"])]
-        if not matches:
-            matches = [link for link in links if compatible_name(member["name"], link.text_content())]
+        expected_name = PORTAL_NAMES.get(member["name"], member["name"])
+        words = ascii_name(expected_name).split()
+        if name_key(words[-1]) in NAME_SUFFIXES:
+            words.pop()
+        matches = []
+        terms = (PORTAL_SURNAMES.get(member["name"]), words[-1].strip(",."), tokens(words[-1])[-1])
+        for term in filter(None, dict.fromkeys(terms)):
+            results = post(page, cookies, txtOrgLastName=term, lstDisplayResults="50",
+                           lnkSubSearchOrg="Search")
+            links = results.xpath("//a[starts-with(@id,'dgdOrgSearchResults') and contains(@id,'lnkOrgID')]")
+            matches = [link for link in links if name_key(link.text_content()) == name_key(expected_name)]
+            if not matches:
+                matches = [link for link in links if compatible_name(expected_name, link.text_content())]
+            if matches:
+                break
         if len(matches) != 1:
             raise ValueError(f"{len(matches)} compatible committee matches")
         event = re.search(r"__doPostBack\('([^']+)'", matches[0].get("href"))[1]
@@ -97,7 +122,10 @@ def committee(member):
         filings = []
         for row in result_tables[0].xpath(".//tr")[1:]:
             values = cells(row)
-            if len(values) != 8 or not values[0].startswith("2026 ") or not values[1] or not values[2]:
+            if len(values) != 8 or not values[1] or not values[2]:
+                continue
+            report_year = re.match(r"^(20[0-9]{2}) ", values[0])
+            if not report_year or int(report_year[1]) < 2026:
                 continue
             record = dict(zip(("label", "start", "end", "due", "status", "filed", "amended"), values[:7]))
             for field in ("start", "end", "due"):
@@ -123,6 +151,40 @@ def committee(member):
         return {"committee_id": key, "filings": sorted(filings, key=lambda row: row["start"])}
 
 
+def mirror_filings(members):
+    destination = DATA / "finance-documents" / "legislative"
+    destination.mkdir(parents=True, exist_ok=True)
+    documents = [document for member in members for filing in member.get("filings", [])
+                 for document in filing["documents"]]
+    urls = sorted({document["url"] for document in documents})
+
+    def mirror(url):
+        filename = urlsplit(url).path.rsplit("/", 1)[-1]
+        if not re.fullmatch(r"[0-9]+-RICF2-[0-9]+-[A-Fa-f0-9-]+\.pdf", filename):
+            return url, None
+        target = destination / filename
+        if not target.exists():
+            try:
+                content = subprocess.check_output(
+                    ["curl", "--fail", "--silent", "--show-error", "--location",
+                     "--max-time", "25", "--max-filesize", "15000000", url])
+            except subprocess.SubprocessError:
+                print(f"PDF unavailable for {filename}", flush=True)
+                return url, None
+            if not content.startswith(b"%PDF-") or not content.rstrip().endswith(b"%%EOF"):
+                print(f"Invalid PDF response for {filename}", flush=True)
+                return url, None
+            target.write_bytes(content)
+        return url, f"/data/finance-documents/legislative/{filename}"
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        mirrors = dict(pool.map(mirror, urls))
+    for document in documents:
+        if mirrors[document["url"]]:
+            document["local_url"] = mirrors[document["url"]]
+    print(f"Mirrored {sum(path is not None for path in mirrors.values())} of {len(urls)} source PDFs")
+
+
 def roster():
     races = json.loads((DATA / "general_results_2026.json").read_text())["races"]
     candidates = json.loads((DATA / "candidate_results_2026.json").read_text())["candidates"]
@@ -145,13 +207,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--slug", help="refresh one member")
     parser.add_argument("--retry-unavailable", action="store_true", help="retry only unchecked districts")
+    parser.add_argument("--mirror", action="store_true", help="keep verified PDFs in the site archive")
     parser.add_argument("--output", type=Path, default=OUTPUT)
     args = parser.parse_args()
     members = roster()
     previous = {}
     if args.output.exists():
+        roster_names = {seat_key(row): name_key(row["name"]) for row in members}
         previous = {seat_key(row): row for row in json.loads(args.output.read_text())["members"]
-                    if name_key(row["name"]) == next((name_key(member["name"]) for member in members if seat_key(member) == seat_key(row)), None)}
+                    if name_key(row["name"]) == roster_names.get(seat_key(row))}
     targets = [row for row in members if not args.slug or row["slug"] == args.slug]
     if args.retry_unavailable:
         targets = [row for row in targets if previous.get(seat_key(row), {}).get('lookup_status') != 'checked']
@@ -176,6 +240,8 @@ def main():
         raise SystemExit("No committee could be refreshed; leaving the existing index intact")
     output = {"year": 2026, "roster": "Reported leaders in the November 2026 legislative election",
               "source": PORTAL, "members": [previous.get(seat_key(row), row) | row for row in members]}
+    if args.mirror:
+        mirror_filings(output["members"])
     args.output.write_text(json.dumps(output, indent=2, ensure_ascii=False) + "\n")
     print(f"Refreshed {len(targets)-failures} of {len(targets)} requested committees", flush=True)
 

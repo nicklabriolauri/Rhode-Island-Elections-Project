@@ -16,7 +16,7 @@ concurrency:
 jobs:
   refresh:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -25,11 +25,11 @@ jobs:
       - name: Read public filings and amendments
         run: |
           python -m pip install lxml
-          python scripts/refresh_legislative_filings.py
+          python scripts/refresh_legislative_filings.py --mirror
       - name: Publish updated filing index
         id: publish
         run: |
-          git add data/legislative-filings-2026.json
+          git add data/legislative-filings-2026.json data/finance-documents/legislative
           if git diff --cached --quiet; then exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
