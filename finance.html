@@ -3084,13 +3084,19 @@
           if (item.filing) return false;
           const snapshot = item.snapshot;
           const shortEnd = String(snapshot.reporting_period_label || "").match(/^(\d{1,2})\/(\d{1,2})\/(20\d{2})$/);
+          const range = String(snapshot.reporting_period_label || "").match(/^([A-Za-z]+ \d{1,2}, 20\d{2}) to ([A-Za-z]+ \d{1,2}, 20\d{2})$/);
+          const isoDate = value => {
+            const parsed = new Date(value + " UTC");
+            return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString().slice(0, 10);
+          };
+          const start = snapshot.reporting_period_start || (range && isoDate(range[1]));
           const end = snapshot.reporting_period_end || (shortEnd &&
-            [shortEnd[3], shortEnd[1].padStart(2, "0"), shortEnd[2].padStart(2, "0")].join("-"));
-          return end === filing.end && (!snapshot.reporting_period_start || snapshot.reporting_period_start === filing.start);
+            [shortEnd[3], shortEnd[1].padStart(2, "0"), shortEnd[2].padStart(2, "0")].join("-")) || (range && isoDate(range[2]));
+          return end === filing.end && (!start || start === filing.start);
         });
         const supplement = profile.additional_filing_snapshots?.[filing.end];
         if (matching) {
-          Object.assign(matching, {filing, label});
+          Object.assign(matching, {filing, label, snapshot: supplement || matching.snapshot});
         } else {
           choices.push({key: `filing-${filing.start}-${filing.end}`, label, filing, snapshot: supplement});
         }
@@ -3225,7 +3231,8 @@
       const member = data.legislativeFilings?.members.find(item => item.slug === profile.slug);
       const choices = filingChoices(profile, member);
       const requested = requestedPeriod || new URLSearchParams(window.location.search).get("period");
-      const choice = choices.find(item => item.key === requested)
+      const choice = choices.find(item => item.key === requested ||
+        (item.filing && `filing-${item.filing.start}-${item.filing.end}` === requested))
         || choices.find(item => item.key === "latest");
       const dateLabel = date => new Intl.DateTimeFormat("en-US", {dateStyle: "long", timeZone: "UTC"})
         .format(new Date(date + "T00:00:00Z"));
@@ -3887,6 +3894,16 @@
         const profile = requestedMember?.slug
           ? data.profiles.find(item => item.slug === requestedMember.slug)
           : getRequestedProfile(data.profiles || []);
+        if (profile?.slug === "virginia-susan-sosnowski") {
+          const reports = await fetch(withAssetVersion("/data/sosnowski-2026-filing-details.json"), {signal: AbortSignal.timeout(6000)})
+            .then(response => response.ok ? response.json() : null)
+            .catch(() => null);
+          if (reports) {
+            const {candidate_name, chamber, district_number, office_sought, slug, party} = profile;
+            profile.additional_filing_snapshots = Object.fromEntries(Object.entries(reports).map(([end, report]) =>
+              [end, {candidate_name, chamber, district_number, office_sought, slug, party, ...report}]));
+          }
+        }
         if (profile && data.legislativeFilings?.members.some(member => member.slug === profile.slug)) {
           const postElection = await fetch(withAssetVersion("/data/legislative-post-election-details-2026.json"), {signal: AbortSignal.timeout(6000)})
             .then(response => response.ok ? response.json() : null)
