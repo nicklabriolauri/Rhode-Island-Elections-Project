@@ -2491,7 +2491,16 @@
       </div>`;
       const buckets = profile.source_buckets || [];
       if (buckets.some(bucket => Number(bucket.amount || 0) < 0)) return buildReceiptAdjustments(profile);
-      if (!buckets.length) return "";
+      if (!buckets.some(bucket => Number(bucket.amount) > 0)) {
+        const description = profile.money_raised === 0
+          ? "This filing reported $0.00 in cash receipts for this period."
+          : "A breakdown by funding source is unavailable for this period.";
+        return `<div class="hero-mix">
+          <div class="section-label">Funding mix</div>
+          <div class="hero-mix-title">No funding mix available</div>
+          <p class="hero-mix-copy">${description}</p>
+        </div>`;
+      }
       const total = buckets.reduce((sum, bucket) => sum + Number(bucket.amount || 0), 0) || 1;
       const unnamedBucket = buckets.find(bucket => normalizeBucketClass(bucket) === "aggregate");
       const unnamedShare = unnamedBucket ? (Number(unnamedBucket.amount || 0) / total) * 100 : 0;
