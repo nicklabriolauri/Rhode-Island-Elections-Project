@@ -3032,15 +3032,33 @@
       `;
     }
 
-    function filingChoices(profile) {
+    function filingChoices(profile, member) {
       const snapshots = [profile, ...(profile.archived_reporting_periods || []).slice().reverse()];
-      return snapshots.map((snapshot, index) => {
+      const choices = snapshots.map((snapshot, index) => {
         const period = snapshot.reporting_period_label || snapshot.report_label || "Reporting period";
         const q2 = /April 1, 2026 to June 30, 2026|4\/1\/2026.*6\/30\/2026|^Q2 2026$|second.quarter/i.test(period);
         const label = snapshot.report_label === "Q1 2026" ? "Q1 2026" : q2 ? "Q2 2026" : /28.days.before/i.test(snapshot.report_label || "")
           ? "28 days before election · 2026" : /8.days.before/i.test(snapshot.report_label || "") ? "8 days before election · 2026" : period;
         return {key: index === 0 ? "latest" : snapshot.report_label === "Q1 2026" && profile.slug === "mia-a-ackerman" ? "q1-2026" : `archive-${(profile.archived_reporting_periods || []).length - index - Number(profile.slug === "mia-a-ackerman")}`, label, snapshot};
       });
+      if (!member?.filings?.length) return choices;
+
+      const periods = member.filings.slice().sort((a, b) => b.end.localeCompare(a.end));
+      for (const filing of periods) {
+        const label = filing.label.replace(/(20\d{2}) On-Going Qrtly \(([1-4])(?:st|nd|rd|th)\)/i, "Q$2 $1");
+        const matching = choices.find(item => {
+          if (item.filing) return false;
+          const snapshot = item.snapshot;
+          const shortEnd = String(snapshot.reporting_period_label || "").match(/^(\d{1,2})\/(\d{1,2})\/(20\d{2})$/);
+          const end = snapshot.reporting_period_end || (shortEnd &&
+            [shortEnd[3], shortEnd[1].padStart(2, "0"), shortEnd[2].padStart(2, "0")].join("-"));
+          return end === filing.end && (!snapshot.reporting_period_start || snapshot.reporting_period_start === filing.start);
+        });
+        if (matching) Object.assign(matching, {filing, label});
+        else choices.push({key: `filing-${filing.start}-${filing.end}`, label, filing});
+      }
+      return choices.sort((a, b) => (b.filing?.end || b.snapshot?.reporting_period_end || "")
+        .localeCompare(a.filing?.end || a.snapshot?.reporting_period_end || ""));
     }
 
     function filingView(choice, latest) {
@@ -3096,9 +3114,9 @@
 
     function buildFilingControl(choices, choice, selected) {
       return `<div class="filing-control" aria-label="Choose campaign finance filing"><label for="financeFilingSelect">Reporting period</label>
-        <div class="filing-select-wrap"><select id="financeFilingSelect" aria-describedby="finance-filing-dates finance-filing-help">${choices.map(item => `<option value="${item.key}" ${item.key === choice.key ? "selected" : ""}>${escapeHtml(item.label)}${item.key === "latest" ? " (latest)" : ""}</option>`).join("")}</select></div>
+        <div class="filing-select-wrap"><select id="financeFilingSelect" aria-describedby="finance-filing-dates finance-filing-help">${choices.map(item => `<option value="${item.key}" ${item.key === choice.key ? "selected" : ""}>${escapeHtml(item.label)}${item.filing && !item.filing.documents.length ? " (PDF unavailable)" : ""}</option>`).join("")}</select></div>
         <p class="filing-dates" id="finance-filing-dates">${escapeHtml(selected.reporting_period_label || selected.report_label)}</p>
-        <p class="filing-help" id="finance-filing-help">Switch filings to compare totals, donors and spending.</p></div>`;
+        <p class="filing-help" id="finance-filing-help">Switch filings to open source documents and see available totals and transactions.</p></div>`;
     }
 
     function buildMunicipalAccounting(profile) {
@@ -3142,11 +3160,51 @@
       </details>`;
     }
 
+    function buildSelectedSource(filing) {
+      if (!filing) return "";
+      return `<article class="panel section-card">
+        <h3>Selected filing documents</h3>
+        <p>${escapeHtml(filing.label)} · ${escapeHtml(filing.start)} to ${escapeHtml(filing.end)}</p>
+        ${filing.documents.length ? `<ul>${filing.documents.map(doc => `<li><a href="${escapeHtml(doc.local_url || doc.url)}" target="_blank" rel="noopener">Open source PDF · ${escapeHtml(doc.version || "Original")}</a>${doc.filed ? ` · ${escapeHtml(doc.filed)}` : ""}</li>`).join("")}</ul>` :
+          "<p>A PDF is unavailable in the Board’s public listing for this period.</p>"}
+        ${filing.source ? `<p><a href="${escapeHtml(filing.source)}">View the Board’s filing record</a></p>` : ""}
+      </article>`;
+    }
+
+    function bindFilingControl(profile, data) {
+      document.getElementById("financeFilingSelect").addEventListener("change", event => {
+        const url = new URL(window.location.href);
+        url.searchParams.set("period", event.target.value);
+        window.history.replaceState(null, "", url);
+        renderProfile(profile, data, event.target.value);
+      });
+    }
+
     function renderProfile(profile, data, requestedPeriod) {
       const app = document.getElementById("financeApp");
-      const choices = filingChoices(profile);
-      const requested = requestedPeriod || new URLSearchParams(window.location.search).get("period") || "latest";
-      const choice = choices.find(item => item.key === requested) || choices[0];
+      const member = data.legislativeFilings?.members.find(item => item.slug === profile.slug);
+      const choices = filingChoices(profile, member);
+      const requested = requestedPeriod || new URLSearchParams(window.location.search).get("period");
+      const choice = choices.find(item => item.key === requested)
+        || choices.find(item => item.filing?.documents.length)
+        || choices.find(item => item.key === "latest");
+      if (!choice.snapshot) {
+        const period = {reporting_period_label: `${choice.filing.start} to ${choice.filing.end}`};
+        document.title = `${profile.candidate_name} | Campaign Finance | Rhode Island Elections Project`;
+        app.innerHTML = `
+          <section class="hero">
+            <div class="panel hero-story"><h2>${escapeHtml(profile.candidate_name)}</h2>
+              <p>${escapeHtml(officeLabel(profile))}</p>
+              <p>RIEP has yet to transcribe totals and itemized transactions for this period.</p>
+            </div>
+            <aside class="panel hero-side">${buildFilingControl(choices, choice, period)}</aside>
+          </section>
+          ${buildSelectedSource(choice.filing)}
+          ${buildLegislativePortfolio(member, data.legislativeFilings)}
+        `;
+        bindFilingControl(profile, data);
+        return;
+      }
       const selected = filingView(choice, profile);
       const reviewEntries = new Map(profile.slug === "rafael-peguero"
         ? pegueroExpenseFilings.flatMap(filing => filing.rows.map(row => [row.id, {filing, row}]))
@@ -3157,6 +3215,7 @@
       app.innerHTML = `
         ${buildHero(selected, buildFilingControl(choices, choice, selected))}
         ${totals ? `<article class="panel section-card"><div class="section-label">Available filing totals</div><p>${escapeHtml(totals.period_label)} · ${formatCurrency(totals.raised)} raised · ${formatCurrency(totals.spent)} spent · ${formatCurrency(totals.cash)} ending cash</p><p>${escapeHtml(profile.funding_summary || "")}</p><p>${escapeHtml(profile.filing_coverage_note || "")}</p></article>` : ""}
+        ${buildSelectedSource(choice.filing)}
         ${buildMunicipalAccounting(selected)}
         ${selected.finance_audit_note ? `<article class="panel section-card" role="note"><div class="section-label">Source verification note</div><p>${escapeHtml(selected.finance_audit_note)}</p></article>` : ""}
         <section class="content-grid">
@@ -3167,12 +3226,7 @@
         ${reviewEntries.size ? window.riepExpenseReview.build(profile, reviewEntries, escapeHtml, formatCurrency) : ""}
       `;
       if (reviewEntries.size) window.riepExpenseReview.bind(profile, reviewEntries, formatCurrency);
-      document.getElementById("financeFilingSelect").addEventListener("change", event => {
-        const url = new URL(window.location.href);
-        url.searchParams.set("period", event.target.value);
-        window.history.replaceState(null, "", url);
-        renderProfile(profile, data, event.target.value);
-      });
+      bindFilingControl(profile, data);
     }
 
     function buildDirectoryCard(entry) {
