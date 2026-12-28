@@ -3908,7 +3908,9 @@
           const filingDetails = await Promise.all([
             "/data/legislative-post-election-details-2026.json",
             "/data/legislative-7-day-before-details-2026.json",
-            "/data/legislative-28-day-before-details-2026.json"
+            "/data/legislative-28-day-before-details-2026.json",
+            `/data/legislative-${profile.chamber}-q1-details-2026.json`,
+            `/data/legislative-${profile.chamber}-q2-details-2026.json`
           ].map(path => fetch(withAssetVersion(path), {signal: AbortSignal.timeout(6000)})
             .then(response => response.ok ? response.json() : null)
             .catch(() => null)));
