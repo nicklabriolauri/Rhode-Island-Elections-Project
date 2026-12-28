@@ -3079,9 +3079,9 @@
           : /8.days.before/i.test(report) ? "8 days before election · 2026" : period;
         return {key: index === 0 ? "latest" : snapshot.report_label === "Q1 2026" && profile.slug === "mia-a-ackerman" ? "q1-2026" : `archive-${(profile.archived_reporting_periods || []).length - index - Number(profile.slug === "mia-a-ackerman")}`, label, snapshot};
       });
-      if (!member?.filings?.length) return choices;
+      if (!member?.filings?.length && profile.chamber !== "municipal") return choices;
 
-      const periods = member.filings.slice().sort((a, b) => b.end.localeCompare(a.end));
+      const periods = (member?.filings || []).slice().sort((a, b) => b.end.localeCompare(a.end));
       for (const filing of periods) {
         const label = filing.label.replace(/(20\d{2}) On-Going Qrtly \(([1-4])(?:st|nd|rd|th)\)/i, "Q$2 $1");
         const matching = choices.find(item => {
@@ -3105,6 +3105,20 @@
           choices.push({key: `filing-${filing.start}-${filing.end}`, label, filing, snapshot: supplement});
         }
       }
+      if (profile.chamber === "municipal") {
+        const expected = [
+          ["Q1 2026", "2026-03-31"],
+          ["Q2 2026", "2026-06-30"],
+          ["2026 28 Days Before Election", "2026-10-05"],
+          ["2026 7 Days Before Election", "2026-10-26"],
+          ["2026 28 Days After Election", "2026-11-30"]
+        ];
+        for (const [label, end] of expected) {
+          if (!choices.some(item => item.label === label)) {
+            choices.push({key: `unavailable-${end}`, label, filing: {end, documents: []}, unavailable: true});
+          }
+        }
+      }
       return choices.sort((a, b) => (b.filing?.end || b.snapshot?.reporting_period_end || "")
         .localeCompare(a.filing?.end || a.snapshot?.reporting_period_end || ""));
     }
@@ -3126,7 +3140,8 @@
 
     function buildTransactions(profile, reviewEntries) {
       const receipts = profile.receipt_transactions || [];
-      const receiptLabel = profile.scope === "citywide" ? "Cash receipt" : "Contribution";
+      const municipal = profile.chamber === "municipal";
+      const receiptLabel = municipal || profile.scope !== "citywide" ? "Contribution" : "Cash receipt";
       const expenses = profile.expenditure_transactions || [];
       const alternate = profile.alternate_expenditure_transactions || [];
       const canFlag = Boolean(reviewEntries);
@@ -3153,21 +3168,25 @@
       const linkLabel = profile.latest_filing_href || profile.original_documents?.[0]?.href ? "Open source filing (PDF)" : "Search official filings";
       const sourceLink = `<p><a href="${escapeHtml(source)}" target="_blank" rel="noopener">${linkLabel}</a></p>`;
       const transactionSection = (label, records, reported, expense) => {
-        if (records.length) return `<details><summary>${label} transactions (${records.length})</summary>${table(records, expense)}</details>`;
-        const status = reported === 0 ? "Reported total is $0.00." : "Itemized rows are unavailable on RIEP for this filing. Check the original filing for details.";
+        if (records.length) return `<details${municipal ? " open" : ""}><summary>${label} transactions (${records.length})</summary>${table(records, expense)}</details>`;
+        const status = profile.filing_unavailable
+          ? "A separate public filing is unavailable on RIEP for this period."
+          : municipal && linkLabel !== "Open source filing (PDF)" && reported !== 0
+            ? "Itemized rows are unavailable on RIEP for this period. Use the official filing search above."
+            : reported === 0 ? "Reported total is $0.00." : "Itemized rows are unavailable on RIEP for this filing. Check the original filing for details.";
         return `<p><strong>${label} transactions</strong> · ${status}</p>`;
       };
       return `<article class="panel section-card"><div class="section-label">Selected filing details</div><h3>Donors &amp; expenses</h3><p class="section-copy">${escapeHtml(profile.reporting_period_label || profile.report_label)}</p>${sourceLink}${transactionSection(receiptLabel, receipts, profile.money_raised, false)}${transactionSection("Expense", expenses, profile.money_spent, true)}${alternate.length ? `<details><summary>Expenses in the alternate export (${alternate.length})</summary>${table(alternate, true)}</details>` : ""}${(profile.accounts_payable_transactions || []).length ? `<details><summary>${profile.chamber === "municipal" ? "Accounts-payable entries (obligations incurred)" : "Unpaid bill entries (separate from cash spending)"}</summary><p>${escapeHtml(profile.coverage_note || "")}</p>${table(profile.accounts_payable_transactions, true)}</details>` : ""}${(profile.in_kind_transactions || []).length ? `<details><summary>In-kind contributions (separate from cash receipts)</summary>${table(profile.in_kind_transactions, false)}</details>` : ""}</article>`;
     }
 
     function buildFilingControl(choices, choice, selected, member) {
-      const missingQuarters = member?.lookup_status === "checked" ? ["Q1 2026", "Q2 2026"].filter(label =>
+      const missingQuarters = selected.chamber !== "municipal" && member?.lookup_status === "checked" ? ["Q1 2026", "Q2 2026"].filter(label =>
         !choices.some(option => option.label === label && (option.snapshot || option.filing?.documents.length))) : [];
       const quarterlyNote = missingQuarters.length
         ? `<p class="filing-help">No separate public filing is listed for ${escapeHtml(missingQuarters.join(" or "))}. Select an available report to see the dates it covers.</p>`
         : "";
       return `<div class="filing-control" aria-label="Choose campaign finance filing"><label for="financeFilingSelect">Reporting period</label>
-        <div class="filing-select-wrap"><select id="financeFilingSelect" aria-describedby="finance-filing-dates finance-filing-help">${choices.map(item => `<option value="${item.key}" ${item.key === choice.key ? "selected" : ""}>${escapeHtml(item.label)}${item.filing && !item.filing.documents.length ? " (PDF unavailable)" : ""}</option>`).join("")}</select></div>
+        <div class="filing-select-wrap"><select id="financeFilingSelect" aria-describedby="finance-filing-dates finance-filing-help">${choices.map(item => `<option value="${item.key}" ${item.key === choice.key ? "selected" : ""}>${escapeHtml(item.label)}${item.unavailable ? " (Filing unavailable)" : item.filing && !item.filing.documents.length ? " (PDF unavailable)" : ""}</option>`).join("")}</select></div>
         <p class="filing-dates" id="finance-filing-dates">${escapeHtml(selected.reporting_period_label || selected.report_label)}</p>
         <p class="filing-help" id="finance-filing-help">Switch filings to open source documents and see available totals and transactions.</p>${quarterlyNote}</div>`;
     }
@@ -3256,16 +3275,22 @@
         office_sought: profile.office_sought,
         party: profile.party,
         report_label: choice.label,
-        reporting_period_label: `${dateLabel(choice.filing.start)} to ${dateLabel(choice.filing.end)}`,
+        reporting_period_label: choice.unavailable ? choice.label : `${dateLabel(choice.filing.start)} to ${dateLabel(choice.filing.end)}`,
+        filing_unavailable: choice.unavailable,
         source_search_url: choice.filing.source || data.legislativeFilings?.source
           || "https://ricampaignfinance.com/RIPublic/Filings.aspx",
-        latest_filing_href: choice.filing.documents[0]?.local_url || choice.filing.documents[0]?.url,
+        latest_filing_href: choice.filing.documents.at(-1)?.local_url || choice.filing.documents.at(-1)?.url,
         summary_intro: "Campaign finance for the selected reporting period.",
         awaiting_summary: true
       };
       const reviewEntries = new Map(profile.slug === "rafael-peguero"
         ? pegueroExpenseFilings.flatMap(filing => filing.rows.map(row => [row.id, {filing, row}]))
         : []);
+      if (profile.chamber === "municipal" && choice.filing) {
+        const document = choice.filing.documents.at(-1);
+        selected.latest_filing_href ||= document?.local_url || document?.url;
+        selected.source_search_url ||= choice.filing.source;
+      }
       const transactions = buildTransactions(selected, reviewEntries);
       const totals = selected.awaiting_summary ? null : profile.covered_finance_totals;
       document.title = `${profile.candidate_name} | Campaign Finance | Rhode Island Elections Project`;
@@ -3276,7 +3301,7 @@
         ${selected.finance_audit_note ? `<article class="panel section-card" role="note"><div class="section-label">Source verification note</div><p>${escapeHtml(selected.finance_audit_note)}</p></article>` : ""}
         <section class="content-grid">
           <div class="stack">${buildPacTopicPanel(selected)}${buildDonorHighlights(selected)}</div>
-          <div class="stack">${buildSpendingHighlights(selected)}${buildHistory(selected)}${buildVerification(selected)}${buildSelectedSource(choice.filing)}</div>
+          <div class="stack">${buildSpendingHighlights(selected)}${buildHistory(selected)}${buildVerification(selected)}${choice.unavailable ? "" : buildSelectedSource(choice.filing)}</div>
         </section>${transactions}
         ${buildLegislativePortfolio(member, data.legislativeFilings)}
         ${reviewEntries.size ? window.riepExpenseReview.build(profile, reviewEntries, escapeHtml, formatCurrency) : ""}
@@ -3965,7 +3990,7 @@
         if (profile) {
           if (profile.chamber === "municipal") {
             const city = profile.municipality.toLowerCase().replaceAll(" ", "-");
-            const portfolios = await fetch(`/data/municipal-finance-${city}-2026.json?v=20261228`, {signal: AbortSignal.timeout(8000)})
+            const portfolios = await fetch(`/data/municipal-finance-${city}-2026.json?v=20261228-details`, {signal: AbortSignal.timeout(8000)})
               .then(response => response.ok ? response.json() : null)
               .catch(() => null);
             data.municipalFiling = portfolios?.[profile.slug];
