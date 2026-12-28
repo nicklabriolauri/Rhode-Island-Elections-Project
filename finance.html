@@ -3093,8 +3093,8 @@
             const parsed = new Date(value + " UTC");
             return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString().slice(0, 10);
           };
-          const start = snapshot.reporting_period_start || (range && isoDate(range[1]));
-          const end = snapshot.reporting_period_end || (shortEnd &&
+          const start = snapshot.reporting_period_start || (profile.chamber === "municipal" && snapshot.period_start) || (range && isoDate(range[1]));
+          const end = snapshot.reporting_period_end || (profile.chamber === "municipal" && snapshot.period_end) || (shortEnd &&
             [shortEnd[3], shortEnd[1].padStart(2, "0"), shortEnd[2].padStart(2, "0")].join("-")) || (range && isoDate(range[2]));
           return end === filing.end && (!start || start === filing.start);
         });
@@ -3173,7 +3173,7 @@
     }
 
     function buildMunicipalAccounting(profile) {
-      if (profile.chamber !== "municipal") return "";
+      if (profile.chamber !== "municipal" || profile.awaiting_summary) return "";
       const amounts = [["Cash at period end", profile.ending_cash], ["Accounts payable", profile.accounts_payable], ["Outstanding loans", profile.loans_payable], ["Reported fund balance after liabilities", profile.total_fund_balance]];
       const variants = profile.source_summary_variants || [];
       return `<article class="panel section-card"><div class="section-label">Cash and obligations</div><h3>Cash, debt and payments</h3><div class="table-scroll"><table style="width:100%;text-align:left"><tbody>${amounts.map(([label,value]) => `<tr><th scope="row">${escapeHtml(label)}</th><td>${formatCurrency(value || 0)}</td></tr>`).join("")}</tbody></table></div><p class="section-copy">Cash disbursements include ${formatCurrency(profile.campaign_expenses || 0)} in campaign expenses, ${formatCurrency(profile.aggregate_expenses || 0)} in aggregate expenses, ${formatCurrency(profile.loan_repayments || 0)} in loan repayments and ${formatCurrency(profile.ap_repayments || 0)} in accounts-payable repayments. In-kind support of ${formatCurrency(profile.in_kind_total || 0)} is separate from cash receipts.</p>${variants.length > 1 ? `<details><summary>Compare the supplied summary exports (${variants.length})</summary><p>These exports cover the same reporting period. They are not added together. No amendment order is inferred from filenames.</p><div style="overflow-x:auto"><table style="width:100%;text-align:left"><thead><tr><th>Source</th><th>Opening cash</th><th>Cash receipts</th><th>Cash disbursed</th><th>Closing cash</th><th>Individual / PAC receipts</th></tr></thead><tbody>${variants.map((v,i)=>`<tr><th scope="row"><a href="${escapeHtml(v.document)}" target="_blank" rel="noopener">${v.displayed?"Displayed summary":`Alternate export ${i}`}</a></th><td>${formatCurrency(v.beginning_cash)}</td><td>${formatCurrency(v.money_raised)}</td><td>${formatCurrency(v.money_spent)}</td><td>${formatCurrency(v.ending_cash)}</td><td>${formatCurrency(v.individual_receipts)} / ${formatCurrency(v.pac_receipts)}</td></tr>`).join("")}</tbody></table></div></details>` : ""}</article>`;
@@ -3188,7 +3188,7 @@
         ? (filings.length ? "" : "<p>The Board listing returned no dated reports from 2026 onward for this committee.</p>")
         : "<p>RIEP could not verify this committee’s current listing. Any previously verified reports appear below.</p>";
       return `<article class="panel section-card" id="legislative-filings">
-        <h3>Legislative filing portfolio</h3>
+        <h3>${member.city ? "Municipal filing portfolio" : "Legislative filing portfolio"}</h3>
         ${member.committee_id ? `<p>Board of Elections committee ${escapeHtml(member.committee_id)}</p>` : ""}
         ${status}
         ${filings.map(filing => `<div class="section-copy">
@@ -3237,7 +3237,7 @@
 
     function renderProfile(profile, data, requestedPeriod) {
       const app = document.getElementById("financeApp");
-      const member = data.legislativeFilings?.members.find(item => item.slug === profile.slug) || data.primaryCandidate?.member;
+      const member = data.legislativeFilings?.members.find(item => item.slug === profile.slug) || data.primaryCandidate?.member || data.municipalFiling;
       const choices = filingChoices(profile, member);
       const requested = requestedPeriod || new URLSearchParams(window.location.search).get("period");
       const choice = choices.find(item => item.key === requested ||
@@ -3247,13 +3247,18 @@
         .format(new Date(date + "T00:00:00Z"));
       const selected = choice.snapshot ? filingView(choice, profile) : {
         candidate_name: profile.candidate_name,
+        municipality: profile.municipality,
+        profile_url: profile.profile_url,
+        ward_map: profile.ward_map,
+        scope: profile.scope,
         chamber: profile.chamber,
         district_number: profile.district_number,
         office_sought: profile.office_sought,
         party: profile.party,
         report_label: choice.label,
         reporting_period_label: `${dateLabel(choice.filing.start)} to ${dateLabel(choice.filing.end)}`,
-        source_search_url: choice.filing.source || data.legislativeFilings.source,
+        source_search_url: choice.filing.source || data.legislativeFilings?.source
+          || "https://ricampaignfinance.com/RIPublic/Filings.aspx",
         latest_filing_href: choice.filing.documents[0]?.local_url || choice.filing.documents[0]?.url,
         summary_intro: "Campaign finance for the selected reporting period.",
         awaiting_summary: true
@@ -3958,6 +3963,30 @@
           }
         }
         if (profile) {
+          if (profile.chamber === "municipal") {
+            const city = profile.municipality.toLowerCase().replaceAll(" ", "-");
+            const portfolios = await fetch(`/data/municipal-finance-${city}-2026.json?v=20261228`, {signal: AbortSignal.timeout(8000)})
+              .then(response => response.ok ? response.json() : null)
+              .catch(() => null);
+            data.municipalFiling = portfolios?.[profile.slug];
+            const identity = Object.fromEntries([
+              "candidate_name", "chamber", "district_number", "office_sought", "slug",
+              "party", "party_label", "municipality", "ward", "ward_map", "scope",
+              "profile_url", "committee_key"
+            ].map(key => [key, profile[key]]));
+            profile.additional_filing_snapshots = {
+              ...profile.additional_filing_snapshots,
+              ...Object.fromEntries(Object.entries(data.municipalFiling?.snapshots || {}).flatMap(([end, report]) => {
+                const existing = [profile, ...(profile.archived_reporting_periods || [])].find(period =>
+                  (period.reporting_period_start || period.period_start) === report.reporting_period_start &&
+                  (period.reporting_period_end || period.period_end) === end
+                );
+                if (existing && profile.slug === "rafael-peguero") return [];
+                if (existing && !report.receipt_transactions && !report.expenditure_transactions) return [];
+                return [[end, {...identity, ...report}]];
+              }))
+            };
+          }
           if (profile.municipality === "Central Falls") {
             const canonical = document.querySelector('link[rel="canonical"]');
             canonical.href = new URL(profileUrl(profile), canonical.href).href;
