@@ -2396,7 +2396,7 @@
         <section class="hero">
           <div class="panel hero-story">
             <h2>Follow the money behind ${escapeHtml(profile.candidate_name)}.</h2>
-            ${profile.slug === "allan-w-fung" ? '<p><strong>Cash &amp; debt:</strong> $58,188.38 cash on hand; $43,685.00 accounts payable; $50,000.00 loans payable. Cash after reserving unpaid bills: $14,503.38. Total liabilities: $93,685.00; reported fund balance: −$35,496.62.</p><p>The $50,000 candidate loan is part of cash receipts. In-kind contributions of $3,030 are separate. The supplied schedule itemizes $7,000 of accounts payable; $36,685 has no payee detail here. One $6,000 payable says paid October 6; the displayed figures remain the October 5 snapshot.</p>' : ""}
+            ${profile.slug === "allan-w-fung" && profile.reporting_period_end === "2026-10-05" ? '<p><strong>Cash &amp; debt:</strong> $58,188.38 cash on hand; $43,685.00 accounts payable; $50,000.00 loans payable. Cash after reserving unpaid bills: $14,503.38. Total liabilities: $93,685.00; reported fund balance: −$35,496.62.</p><p>The $50,000 candidate loan is part of cash receipts. In-kind contributions of $3,030 are separate. The supplied schedule itemizes $7,000 of accounts payable; $36,685 has no payee detail here. One $6,000 payable says paid October 6; the displayed figures remain the October 5 snapshot.</p>' : ""}
             ${profile.chamber === "house" && String(profile.district_number) === "15" ? '<p><a href="/house-15-finance-model.html">Explore the District 15 cash-burn test →</a></p>' : ""}
             <p>${escapeHtml(profile.summary_intro || "This page turns a Rhode Island campaign finance filing into a simpler public summary.")}</p>
             <div class="finance-progress-note">
@@ -3156,11 +3156,16 @@
       return `<article class="panel section-card"><div class="section-label">Selected filing details</div><h3>Donors &amp; expenses</h3><p class="section-copy">${escapeHtml(profile.reporting_period_label || profile.report_label)}</p>${sourceLink}${transactionSection(receiptLabel, receipts, profile.money_raised, false)}${transactionSection("Expense", expenses, profile.money_spent, true)}${alternate.length ? `<details><summary>Expenses in the alternate export (${alternate.length})</summary>${table(alternate, true)}</details>` : ""}${(profile.accounts_payable_transactions || []).length ? `<details><summary>${profile.chamber === "municipal" ? "Accounts-payable entries (obligations incurred)" : "Unpaid bill entries (separate from cash spending)"}</summary><p>${escapeHtml(profile.coverage_note || "")}</p>${table(profile.accounts_payable_transactions, true)}</details>` : ""}${(profile.in_kind_transactions || []).length ? `<details><summary>In-kind contributions (separate from cash receipts)</summary>${table(profile.in_kind_transactions, false)}</details>` : ""}</article>`;
     }
 
-    function buildFilingControl(choices, choice, selected) {
+    function buildFilingControl(choices, choice, selected, member) {
+      const missingQuarters = member?.lookup_status === "checked" ? ["Q1 2026", "Q2 2026"].filter(label =>
+        !choices.some(option => option.label === label && (option.snapshot || option.filing?.documents.length))) : [];
+      const quarterlyNote = missingQuarters.length
+        ? `<p class="filing-help">No separate public filing is listed for ${escapeHtml(missingQuarters.join(" or "))}. Select an available report to see the dates it covers.</p>`
+        : "";
       return `<div class="filing-control" aria-label="Choose campaign finance filing"><label for="financeFilingSelect">Reporting period</label>
         <div class="filing-select-wrap"><select id="financeFilingSelect" aria-describedby="finance-filing-dates finance-filing-help">${choices.map(item => `<option value="${item.key}" ${item.key === choice.key ? "selected" : ""}>${escapeHtml(item.label)}${item.filing && !item.filing.documents.length ? " (PDF unavailable)" : ""}</option>`).join("")}</select></div>
         <p class="filing-dates" id="finance-filing-dates">${escapeHtml(selected.reporting_period_label || selected.report_label)}</p>
-        <p class="filing-help" id="finance-filing-help">Switch filings to open source documents and see available totals and transactions.</p></div>`;
+        <p class="filing-help" id="finance-filing-help">Switch filings to open source documents and see available totals and transactions.</p>${quarterlyNote}</div>`;
     }
 
     function buildMunicipalAccounting(profile) {
@@ -3256,7 +3261,7 @@
       const totals = selected.awaiting_summary ? null : profile.covered_finance_totals;
       document.title = `${profile.candidate_name} | Campaign Finance | Rhode Island Elections Project`;
       app.innerHTML = `
-        ${buildHero(selected, buildFilingControl(choices, choice, selected))}
+        ${buildHero(selected, buildFilingControl(choices, choice, selected, member))}
         ${totals ? `<article class="panel section-card"><div class="section-label">Available filing totals</div><p>${escapeHtml(totals.period_label)} · ${formatCurrency(totals.raised)} raised · ${formatCurrency(totals.spent)} spent · ${formatCurrency(totals.cash)} ending cash</p><p>${escapeHtml(profile.funding_summary || "")}</p><p>${escapeHtml(profile.filing_coverage_note || "")}</p></article>` : ""}
         ${buildMunicipalAccounting(selected)}
         ${selected.finance_audit_note ? `<article class="panel section-card" role="note"><div class="section-label">Source verification note</div><p>${escapeHtml(selected.finance_audit_note)}</p></article>` : ""}
