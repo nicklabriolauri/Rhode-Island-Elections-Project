@@ -3069,7 +3069,8 @@
           return end === filing.end && (!snapshot.reporting_period_start || snapshot.reporting_period_start === filing.start);
         });
         if (matching) Object.assign(matching, {filing, label});
-        else choices.push({key: `filing-${filing.start}-${filing.end}`, label, filing});
+        else choices.push({key: `filing-${filing.start}-${filing.end}`, label, filing,
+          snapshot: profile.additional_filing_snapshots?.[filing.end]});
       }
       return choices.sort((a, b) => (b.filing?.end || b.snapshot?.reporting_period_end || "")
         .localeCompare(a.filing?.end || a.snapshot?.reporting_period_end || ""));
@@ -3834,6 +3835,24 @@
           const history=[q1,...(ack.archived_reporting_periods||[]),prior,oct].filter(p=>p.reporting_period_end!=="2026-11-30");
           for(const period of history){if(period.reporting_period_end==="2026-06-30"||/6\/30\/2026|June 30, 2026|Q2 2026/.test(period.reporting_period_label||period.report_label||"")){if (q2Details) Object.assign(period, q2Details);period.latest_filing_href="/data/finance-documents/mia-a-ackerman-2026-06-30-q2.pdf";period.original_documents=[{label:"Q2 filing",period:period.reporting_period_label,href:period.latest_filing_href}];}}
           Object.assign(ack,nov,{archived_reporting_periods:history,filing_history:[...history,nov].map(p=>({label:p.report_label,reporting_period_label:p.reporting_period_label,money_raised:p.money_raised,money_spent:p.money_spent,ending_cash:p.ending_cash,net_change:p.net_change}))});
+        }
+        const fogarty = getRequestedProfile(data.profiles)
+          || (new URLSearchParams(location.search).get("portfolio") === "house-35"
+            ? data.profiles.find(profile => profile.slug === "kathleen-a-fogarty") : null);
+        if (fogarty?.slug === "kathleen-a-fogarty") {
+          const quarters = await fetch(withAssetVersion("/data/fogarty-2026-quarterly-details.json"), {signal: AbortSignal.timeout(6000)})
+            .then(response => response.ok ? response.json() : null)
+            .catch(() => null);
+          if (quarters) {
+            const {candidate_name, chamber, district_number, office_sought, slug, party} = fogarty;
+            fogarty.additional_filing_snapshots = {
+              "2026-03-31": {candidate_name, chamber, district_number, office_sought, slug, party, ...quarters.q1}
+            };
+            const second = fogarty.archived_reporting_periods?.find(period =>
+              period.reporting_period_end === "2026-06-30" || period.reporting_period_label === "6/30/2026");
+            if (second) Object.assign(second, quarters.q2);
+            fogarty.filing_history = [{...quarters.q1, label: "Q1 2026"}, ...(fogarty.filing_history || [])];
+          }
         }
         data.legislativeFilings = await fetch(withAssetVersion("/data/legislative-filings-2026.json"), {signal: AbortSignal.timeout(6000)})
           .then(response => response.ok ? response.json() : null)
